@@ -1,23 +1,23 @@
-# Следующий блок — 0.1.0-dev
+# 0.1.0-dev — статус реализации
 
-- [x] Зафиксировать ответы владельца, границы 1.0.0 и GPLv3.
-- [x] Исследование RSVP и первичный аудит доноров.
-- [ ] Проверить main, ветки, PR, Actions перед кодом.
-- [ ] Выбрать и зафиксировать совместимые JDK/Gradle/AGP/Kotlin/SDK, Gradle wrapper и checksums.
-- [ ] Настроить кеширование, dependency verification, gitignore.
-- [ ] Создать Android app API26, applicationId, versioning.
-- [ ] Выделить core:model, core:text, core:rsvp JVM.
-- [ ] Определить модель документа, cursor, диапазоны и frame.
-- [ ] Реализовать Unicode grapheme/word segmentation и тестовые fixtures RU/EN.
-- [ ] Реализовать TXT BOM/UTF-8 strict decoding и ошибки.
-- [ ] Реализовать базовое MD-to-prose с mapping и тестами.
-- [ ] Создать Classic timing, 30–2000 WPM, 150/5 defaults.
-- [ ] Реализовать state machine play/pause/seek и fake clock tests.
-- [ ] Сравнить Material 3 Compose/Views, выбрать на основании простоты и измерений.
-- [ ] Реализовать минимальный рабочий экран ввода и RSVP-демо.
-- [ ] Начать onboarding, RU/EN strings и темы (без фиктивных экранов).
-- [ ] CI unit/lint/debug APK, кеширование; не использовать DP runner без согласования.
-- [ ] Smoke instrumentation API26 и актуальная API, документировать точные результаты.
-- [ ] Обновить TODO/ROADMAP/QA, commit/push, проверить exact SHA.
+- [x] Зафиксировать требования, GPLv3, исследование и аудит доноров.
+- [x] Проверить main, ветки, PR, Actions перед кодом.
+- [x] Зафиксировать JDK17/Gradle 8.13/AGP 8.13.2/Kotlin 2.2.21/SDK36.
+- [x] Настроить кеш Gradle и gitignore.
+- [x] Android app API26, applicationId, versioning.
+- [x] JVM modules core:model, core:text, core:rsvp; модель word, cursor, range, frame.
+- [x] Базовая Unicode lexical segmentation RU/EN (полная графемная сегментация пока не реализована).
+- [x] TXT BOM/strict UTF-8 и тесты ошибок.
+- [x] Базовый MD-to-prose с offsets и тестами.
+- [x] Classic timing, 30–2000 WPM, 150/5 defaults, monotonic state machine и unit tests.
+- [x] Минимальный экран ввода, SAF TXT/MD, play/pause/seek, демо, первичный onboarding, RU/EN и system light/dark.
+- [x] CI unit/lint/debug APK и API26/35 smoke workflow (код настроен, результат отдельно).
+- [ ] Проверить exact SHA CI и исправить дефекты до закрытия этапа.
+- [ ] Добавить Gradle wrapper с проверкой SHA-256 дистрибутива и dependency verification metadata; не отключать проверки.
+- [ ] Измерить Material 3 Compose vs Views; оформить решение, улучшить стартовый экран и настройки.
+- [ ] Полная Unicode grapheme segmentation и исправление сокращений/emoji/пунктуации; усилить device QA реальными сценариями.
+- [ ] Перейти на bounded indexed source, end-to-end 1 млн слов; текущий UI ограничен 100k.
+- [ ] Восстановление позиции и безопасное поведение при повороте, расширенные тесты lifecycle.
+- [ ] Обновить README/QA на основании фактических результатов, закрыть 0.1.0.
 
-Далее блоки из ROADMAP. Фактический статус: документация; кода и CI пока нет.
+Далее ROADMAP.md. Реализован начальный Classic, не все семь стратегий; adaptive timing и настраиваемый шаг запланированы. Не публиковать стабильный релиз без ключа. 

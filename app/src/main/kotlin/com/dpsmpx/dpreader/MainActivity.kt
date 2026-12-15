@@ -24,6 +24,7 @@ class MainActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
     private var generation = 0
     private var resumed = false
+    private var loading = false
     private var player: Playback? = null
     private var wpm = ReadingSpeed.DEFAULT
     private lateinit var source: EditText
@@ -126,7 +127,9 @@ class MainActivity : Activity() {
     private fun loadAsync(input: () -> Triple<String, Boolean, Boolean>) {
         pause()
         val request = ++generation
+        loading = true
         status.setText(R.string.loading)
+        render()
         worker.execute {
             val result = runCatching {
                 val (text, md, imported) = input()
@@ -137,13 +140,14 @@ class MainActivity : Activity() {
             }
             handler.post {
                 if (isDestroyed || request != generation) return@post
+                loading = false
                 result.onSuccess { (payload, imported) ->
                     val (text, md, tokens) = payload
                     if (imported) { source.setText(text); markdown.isChecked = md }
                     player = Playback(tokens, wpm)
                     status.setText(if (tokens.isEmpty()) R.string.empty else R.string.ready)
                     render()
-                }.onFailure { status.setText(R.string.error) }
+                }.onFailure { status.setText(R.string.error); render() }
             }
         }
     }
@@ -182,9 +186,9 @@ class MainActivity : Activity() {
         progress.text = getString(R.string.progress, if (p == null || p.size == 0) 0 else p.index + 1, p?.size ?: 0)
         speed.text = getString(R.string.speed, wpm)
         play.setText(if (p?.state == Playback.State.PLAYING) R.string.pause else R.string.play)
-        play.isEnabled = p != null && p.size > 0
-        previous.isEnabled = p != null && p.index > 0
-        next.isEnabled = p != null && p.index + 1 < p.size
+        play.isEnabled = !loading && p != null && p.size > 0
+        previous.isEnabled = !loading && p != null && p.index > 0
+        next.isEnabled = !loading && p != null && p.index + 1 < p.size
     }
     override fun onResume() { super.onResume(); resumed = true }
     override fun onPause() { resumed = false; pause(); super.onPause() }

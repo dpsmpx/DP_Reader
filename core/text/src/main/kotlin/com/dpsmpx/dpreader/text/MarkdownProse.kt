@@ -7,7 +7,7 @@ package com.dpsmpx.dpreader.text
  * Source text is never modified; masked positions are whitespace.
  */
 object MarkdownProse {
-    private val fence = Regex("^ {0,3}(\x60{3,}|~{3,})(.*)$")
+    private val fence = Regex("^ {0,3}(`{3,}|~{3,})(.*)$")
     private val heading = Regex("^ {0,3}#{1,6}(?=\\s)")
     private val listMarker = Regex("^\\s*(?:[-+*]|\\d+[.)])(?=\\s)")
     private val link = Regex("!?\\[([^\\]\\n]+)]\\(([^)\\n]*)\\)")
