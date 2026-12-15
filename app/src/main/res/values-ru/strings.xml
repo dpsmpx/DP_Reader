@@ -21,4 +21,10 @@
     <string name="error">Не удалось прочитать текст. Проверьте кодировку и размер.</string>
     <string name="help">Знакомство</string>
     <string name="ready">Готово</string>
+    <string name="speed_settings">Настройка скорости</string>
+    <string name="speed_value">Скорость (30–2000 слов/мин)</string>
+    <string name="speed_step">Шаг (1–200 слов/мин)</string>
+    <string name="speed_down">−%1$d</string>
+    <string name="speed_up">+%1$d</string>
+    <string name="large_loaded">Большой текст загружен. Редактирование в поле отключено.</string>
 </resources>

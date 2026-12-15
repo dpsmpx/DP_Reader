@@ -5,3 +5,6 @@ Initial Classic player holds up to 100k lexical tokens in memory; million-word l
 UI reads at 150 WPM with ±5; configurable step and adaptive default will be implemented alongside advanced modes. Clock is monotonic, late ticks retain all words and do not catch up by skipping; measured display jitter and vsync alignment still pending. Intro has a real demo text. Unit and instrumented smoke tests defined, actual CI status must be checked at exact SHA.
 
 Review: corrected Markdown fence literal and disabled playback controls while a new import is pending. No runtime tests claimed before CI results.
+
+## 0.1.0-dev.2
+CI #2 failed in SDK step (sdkmanager not on PATH, exit 127); no compilation or tests ran. Corrected setup-android and explicit SDK path. Owner reports secrets configured; signed artifact generated on trusted main only, certificate compared to configured keystore, debug remains device QA. No publication. Compact WordIndex replaces 100k object-list limit: up to 2m words with primitive offsets and flags, 32 MiB UTF-8 input; 1m index test added, not a measured on-device result. Large imported content is not inserted into EditText above 64k characters; editing large documents and disk-backed index pending. Prior import cancellation and editable WPM/step added. All test evidence pending CI.

@@ -21,4 +21,10 @@
     <string name="error">Unable to read text. Check the encoding and size.</string>
     <string name="help">Introduction</string>
     <string name="ready">Ready</string>
+    <string name="speed_settings">Speed settings</string>
+    <string name="speed_value">Speed (30–2000 words/min)</string>
+    <string name="speed_step">Step (1–200 words/min)</string>
+    <string name="speed_down">−%1$d</string>
+    <string name="speed_up">+%1$d</string>
+    <string name="large_loaded">Large text loaded. Editing preview is disabled.</string>
 </resources>

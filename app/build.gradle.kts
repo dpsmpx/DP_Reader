@@ -9,9 +9,24 @@ android {
         applicationId = "com.dpsmpx.dpreader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0-dev.1"
+        versionCode = 2
+        versionName = "0.1.0-dev.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    val releaseStore = System.getenv("DP_RELEASE_KEYSTORE")
+    val releasePassword = System.getenv("KEYSTORE_PASSWORD")
+    val releaseAlias = System.getenv("KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("KEY_PASSWORD")
+    val signingValues = listOf(releaseStore, releasePassword, releaseAlias, releaseKeyPassword)
+    if (signingValues.any { !it.isNullOrBlank() }) {
+        require(signingValues.all { !it.isNullOrBlank() }) { "Incomplete release signing configuration" }
+        signingConfigs.create("production") {
+            storeFile = file(releaseStore!!)
+            storePassword = releasePassword
+            keyAlias = releaseAlias
+            keyPassword = releaseKeyPassword
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("production")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -33,6 +33,22 @@ class TextTest {
             TextInput.readUtf8(ByteArrayInputStream(byteArrayOf(0xc3.toByte(), 0x28)))
         }
     }
+    @Test fun compactIndexMatchesTokenizer() {
+        val source = "# Заголовок\n\n**Слово** и [ссылка](https://example.org)."
+        val index = WordIndex.build(source, true)
+        assertEquals(Tokenizer.words(source, true).toList(), index.toList())
+        assertThrows(IndexOutOfBoundsException::class.java) { index[-1] }
+        assertThrows(IllegalArgumentException::class.java) { WordIndex.build("a b", maxWords = 1) }
+        assertEquals(0, WordIndex.build("").size)
+    }
+    @Test fun indexedMillionWords() {
+        val source = "слово ".repeat(1_000_000)
+        val index = WordIndex.build(source)
+        assertEquals(1_000_000, index.size)
+        assertEquals("слово", index[999_999].text)
+        assertEquals(5_999_994, index[999_999].source.start)
+        assertEquals("слово", index[500_000].text)
+    }
     @Test fun lazyMillionWords() {
         val source = "слово ".repeat(1_000_000)
         assertEquals(1_000_000, Tokenizer.words(source).count())

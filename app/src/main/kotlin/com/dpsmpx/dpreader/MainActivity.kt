@@ -16,7 +16,8 @@ import android.widget.*
 import com.dpsmpx.dpreader.model.ReadingSpeed
 import com.dpsmpx.dpreader.rsvp.Playback
 import com.dpsmpx.dpreader.text.TextInput
-import com.dpsmpx.dpreader.text.Tokenizer
+import com.dpsmpx.dpreader.text.WordIndex
+import java.util.concurrent.Future
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -25,6 +26,10 @@ class MainActivity : Activity() {
     private var generation = 0
     private var resumed = false
     private var loading = false
+    private var pending: Future<*>? = null
+    private var step = ReadingSpeed.DEFAULT_STEP
+    private lateinit var slower: Button
+    private lateinit var faster: Button
     private var player: Playback? = null
     private var wpm = ReadingSpeed.DEFAULT
     private lateinit var source: EditText
@@ -49,6 +54,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         val prefs = getPreferences(MODE_PRIVATE)
         wpm = ReadingSpeed.clamp(prefs.getInt("wpm", ReadingSpeed.DEFAULT))
+        step = prefs.getInt("step", ReadingSpeed.DEFAULT_STEP).coerceIn(1, 200)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12)) }
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
         scroll.setOnApplyWindowInsetsListener { v, insets ->
@@ -84,7 +90,10 @@ class MainActivity : Activity() {
         next = button(R.string.next) { seek(1) }
         root.addView(row(previous, play, next))
         speed = label(R.string.ready); speed.gravity = Gravity.CENTER; root.addView(speed)
-        root.addView(row(button(R.string.slower) { changeSpeed(-ReadingSpeed.DEFAULT_STEP) }, button(R.string.faster) { changeSpeed(ReadingSpeed.DEFAULT_STEP) }))
+        slower = button(R.string.slower) { changeSpeed(-step) }
+        faster = button(R.string.faster) { changeSpeed(step) }
+        root.addView(row(slower, faster))
+        root.addView(button(R.string.speed_settings) { speedSettings() })
         render()
         loadEditor()
         if (!prefs.getBoolean("introduced", false)) introduction()
@@ -130,12 +139,11 @@ class MainActivity : Activity() {
         loading = true
         status.setText(R.string.loading)
         render()
-        worker.execute {
+        pending?.cancel(true)
+        pending = worker.submit {
             val result = runCatching {
                 val (text, md, imported) = input()
-                // Initial in-memory player; bounded streaming index is scheduled for 0.2.
-                val tokens = Tokenizer.words(text, md).take(100_001).toList()
-                require(tokens.size <= 100_000) { "Bootstrap word limit" }
+                val tokens = WordIndex.build(text, md)
                 Triple(text, md, tokens) to imported
             }
             handler.post {
@@ -143,9 +151,12 @@ class MainActivity : Activity() {
                 loading = false
                 result.onSuccess { (payload, imported) ->
                     val (text, md, tokens) = payload
-                    if (imported) { source.setText(text); markdown.isChecked = md }
+                    if (imported) {
+                        source.setText(if (text.length <= 64_000) text else "")
+                        markdown.isChecked = md
+                    }
                     player = Playback(tokens, wpm)
-                    status.setText(if (tokens.isEmpty()) R.string.empty else R.string.ready)
+                    status.setText(if (tokens.isEmpty()) R.string.empty else if (imported && text.length > 64_000) R.string.large_loaded else R.string.ready)
                     render()
                 }.onFailure { status.setText(R.string.error); render() }
             }
@@ -163,11 +174,40 @@ class MainActivity : Activity() {
         val p = player ?: return
         p.seek(p.index + delta, now()); render(); schedule()
     }
-    private fun changeSpeed(delta: Int) {
-        wpm = ReadingSpeed.clamp(wpm + delta)
+    private fun changeSpeed(delta: Int) = setSpeed(wpm + delta)
+    private fun setSpeed(value: Int) {
+        wpm = ReadingSpeed.clamp(value)
         player?.speed(wpm, now())
         getPreferences(MODE_PRIVATE).edit().putInt("wpm", wpm).apply()
         render(); schedule()
+    }
+    private fun speedSettings() {
+        pause()
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), 0, dp(20), 0) }
+        fun field(label: Int, initial: Int) = EditText(this).apply {
+            hint = getString(label)
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(initial.toString())
+            panel.addView(TextView(this@MainActivity).apply { setText(label) })
+            panel.addView(this)
+        }
+        val rate = field(R.string.speed_value, wpm)
+        val increment = field(R.string.speed_step, step)
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.speed_settings).setView(panel)
+            .setNegativeButton(android.R.string.cancel, null).setPositiveButton(android.R.string.ok, null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val r = rate.text.toString().toIntOrNull()
+                val s = increment.text.toString().toIntOrNull()
+                if (r == null || r !in ReadingSpeed.MIN..ReadingSpeed.MAX) { rate.error = getString(R.string.speed_value); return@setOnClickListener }
+                if (s == null || s !in 1..200) { increment.error = getString(R.string.speed_step); return@setOnClickListener }
+                step = s
+                getPreferences(MODE_PRIVATE).edit().putInt("step", step).apply()
+                setSpeed(r)
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
     }
     private fun schedule() {
         handler.removeCallbacks(tick)
@@ -185,6 +225,8 @@ class MainActivity : Activity() {
         word.text = p?.frame?.word?.text.orEmpty()
         progress.text = getString(R.string.progress, if (p == null || p.size == 0) 0 else p.index + 1, p?.size ?: 0)
         speed.text = getString(R.string.speed, wpm)
+        slower.text = getString(R.string.speed_down, step)
+        faster.text = getString(R.string.speed_up, step)
         play.setText(if (p?.state == Playback.State.PLAYING) R.string.pause else R.string.play)
         play.isEnabled = !loading && p != null && p.size > 0
         previous.isEnabled = !loading && p != null && p.index > 0
@@ -192,5 +234,5 @@ class MainActivity : Activity() {
     }
     override fun onResume() { super.onResume(); resumed = true }
     override fun onPause() { resumed = false; pause(); super.onPause() }
-    override fun onDestroy() { generation++; handler.removeCallbacksAndMessages(null); worker.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() { generation++; pending?.cancel(true); handler.removeCallbacksAndMessages(null); worker.shutdownNow(); super.onDestroy() }
 }

@@ -13,7 +13,7 @@
 - [ ] Светлая/тёмная/AMOLED/system, RU/EN, системный и встроенные шрифты с notices, масштаб/цвет/контраст/drag position, fullscreen, configurable gestures, volume opt-in, sound/haptics off, landscape/tablets, accessibility.
 - [ ] Offline core, никакой аналитики/аккаунтов; no user text in diagnostic reports, экспорт self-test/benchmark.
 - [ ] Все bundled text/font/dependency licenses and source notices, About, patent gate; GPL source distribution.
-- [ ] GitHub update policy rejects bad hash/package/signers/downgrade; no stable release without owner key; verify signed artifact with apksigner and stable certificate fingerprint. Test prerelease channel separate and document uninstall/data transfer where signature incompatible.
+- [ ] GitHub update policy rejects bad hash/package/signers/downgrade; no stable release without owner key; verify signed artifact with apksigner and stable certificate fingerprint. Owner key now configured per owner report; verify actual certificate against keystore. Debug QA artifacts separate; document uninstall/data transfer where signature incompatible.
 - [ ] CI unit + lint + integration/device QA, no weakening, exact SHA artifacts and release verification; physical tests if available, missing evidence explicitly tracked.
 
 Performance thresholds beyond functional no-loss requirement to be defined from baseline on identified devices; no fabricated measurements. APK/CPU/GPU/RAM/energy report includes device, build, method, sample counts, known limitations.
