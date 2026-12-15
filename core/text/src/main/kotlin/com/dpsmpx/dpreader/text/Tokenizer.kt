@@ -12,6 +12,7 @@ object Tokenizer {
     private val lexical = Regex("[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}]*(?:['’\\-‐‑][\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}]*|[.,](?=\\p{N})\\p{N}+)*")
     private val sentence = Regex("[.!?…][»”’\")\\]}]*$")
     private val paragraph = Regex("\\r?\\n[\\p{Zs}\\t]*\\r?\\n")
+    private val abbreviations = setOf("mr.", "mrs.", "ms.", "dr.", "prof.", "г.", "ул.", "рис.", "стр.", "им.", "см.", "т.", "д.", "п.")
     private val terminal = ",.;:!?…»”’\")]}%"
     fun words(source: String, markdown: Boolean = false): Sequence<Word> = sequence {
         val text = if (markdown) MarkdownProse.mask(source) else source
@@ -26,7 +27,7 @@ object Tokenizer {
             val value = text.substring(current.range.first, end)
             val gap = text.substring(end, limit)
             yield(Word(value, SourceRange(current.range.first, end),
-                sentence.containsMatchIn(value), paragraph.containsMatchIn(gap)))
+                sentence.containsMatchIn(value) && (next == null || value.lowercase(java.util.Locale.ROOT) !in abbreviations), paragraph.containsMatchIn(gap)))
             if (next == null) break
             current = next
         }

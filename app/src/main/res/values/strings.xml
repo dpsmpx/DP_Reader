@@ -27,4 +27,8 @@
     <string name="speed_down">−%1$d</string>
     <string name="speed_up">+%1$d</string>
     <string name="large_loaded">Large text loaded. Editing preview is disabled.</string>
+    <string name="previous_sentence">Previous sentence</string>
+    <string name="next_sentence">Next sentence</string>
+    <string name="previous_paragraph">Previous paragraph</string>
+    <string name="next_paragraph">Next paragraph</string>
 </resources>

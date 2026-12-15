@@ -31,6 +31,10 @@ class MainActivity : Activity() {
     private lateinit var slower: Button
     private lateinit var faster: Button
     private var player: Playback? = null
+    private lateinit var sessions: SessionStore
+    private var documentKey: String? = null
+    private var lastCheckpoint = 0L
+    private var largeDocument = false
     private var wpm = ReadingSpeed.DEFAULT
     private lateinit var source: EditText
     private lateinit var markdown: CheckBox
@@ -43,7 +47,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private val tick = Runnable {
         if (resumed) {
-            player?.tick(now())
+            if (player?.tick(now()) == true) checkpoint(false)
             render()
             schedule()
         }
@@ -52,6 +56,7 @@ class MainActivity : Activity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sessions = SessionStore(this)
         val prefs = getPreferences(MODE_PRIVATE)
         wpm = ReadingSpeed.clamp(prefs.getInt("wpm", ReadingSpeed.DEFAULT))
         step = prefs.getInt("step", ReadingSpeed.DEFAULT_STEP).coerceIn(1, 200)
@@ -76,7 +81,7 @@ class MainActivity : Activity() {
         }
         root.addView(label(R.string.app_name, 26f))
         root.addView(button(R.string.help) { introduction() })
-        source = EditText(this).apply { id = View.generateViewId(); hint = getString(R.string.source_hint); minLines = 2; maxLines = 4; setText(getString(R.string.demo)) }
+        source = EditText(this).apply { isSaveEnabled = false; hint = getString(R.string.source_hint); minLines = 2; maxLines = 4; setText(getString(R.string.demo)) }
         root.addView(source)
         markdown = CheckBox(this).apply { setText(R.string.markdown) }
         root.addView(markdown)
@@ -89,13 +94,15 @@ class MainActivity : Activity() {
         previous = button(R.string.previous) { seek(-1) }
         next = button(R.string.next) { seek(1) }
         root.addView(row(previous, play, next))
+        root.addView(row(button(R.string.previous_sentence) { boundary(Playback.Boundary.SENTENCE, false) }, button(R.string.next_sentence) { boundary(Playback.Boundary.SENTENCE, true) }))
+        root.addView(row(button(R.string.previous_paragraph) { boundary(Playback.Boundary.PARAGRAPH, false) }, button(R.string.next_paragraph) { boundary(Playback.Boundary.PARAGRAPH, true) }))
         speed = label(R.string.ready); speed.gravity = Gravity.CENTER; root.addView(speed)
         slower = button(R.string.slower) { changeSpeed(-step) }
         faster = button(R.string.faster) { changeSpeed(step) }
         root.addView(row(slower, faster))
         root.addView(button(R.string.speed_settings) { speedSettings() })
         render()
-        loadEditor()
+        restoreSession()
         if (!prefs.getBoolean("introduced", false)) introduction()
     }
     private fun introduction() {
@@ -130,10 +137,18 @@ class MainActivity : Activity() {
     }
     private fun loadEditor() {
         val text = source.text.toString()
+        if (text.isBlank()) { status.setText(if (largeDocument) R.string.large_loaded else R.string.empty); return }
         val md = markdown.isChecked
         loadAsync { Triple(text, md, false) }
     }
-    private fun loadAsync(input: () -> Triple<String, Boolean, Boolean>) {
+    private fun restoreSession() {
+        val demo = getString(R.string.demo)
+        loadAsync(restore = true) {
+            val saved = sessions.read()
+            if (saved == null) Triple(demo, false, false) else Triple(saved.text, saved.markdown, true)
+        }
+    }
+    private fun loadAsync(restore: Boolean = false, input: () -> Triple<String, Boolean, Boolean>) {
         pause()
         val request = ++generation
         loading = true
@@ -142,21 +157,32 @@ class MainActivity : Activity() {
         pending?.cancel(true)
         pending = worker.submit {
             val result = runCatching {
-                val (text, md, imported) = input()
+                val (raw, md, imported) = input()
+                val text = raw.removePrefix("\uFEFF")
                 val tokens = WordIndex.build(text, md)
-                Triple(text, md, tokens) to imported
+                require(tokens.isNotEmpty()) { "No readable words" }
+                val key = if (restore) SessionStore.key(text.toByteArray(Charsets.UTF_8), md) else sessions.write(text, md)
+                Triple(text, md, tokens) to (imported to key)
             }
             handler.post {
                 if (isDestroyed || request != generation) return@post
                 loading = false
-                result.onSuccess { (payload, imported) ->
+                result.onSuccess { (payload, metadata) ->
+                    val (imported, key) = metadata
                     val (text, md, tokens) = payload
+                    largeDocument = text.length > 64_000
                     if (imported) {
-                        source.setText(if (text.length <= 64_000) text else "")
+                        source.setText(if (!largeDocument) text else "")
                         markdown.isChecked = md
                     }
+                    documentKey = key
                     player = Playback(tokens, wpm)
-                    status.setText(if (tokens.isEmpty()) R.string.empty else if (imported && text.length > 64_000) R.string.large_loaded else R.string.ready)
+                    val prefs = getPreferences(MODE_PRIVATE)
+                    if (restore && prefs.getString("cursor_key", null) == key) {
+                        player?.seek(prefs.getInt("cursor_index", 0), now())
+                    }
+                    checkpoint(true)
+                    status.setText(if (largeDocument) R.string.large_loaded else R.string.ready)
                     render()
                 }.onFailure { status.setText(R.string.error); render() }
             }
@@ -172,7 +198,12 @@ class MainActivity : Activity() {
     }
     private fun seek(delta: Int) {
         val p = player ?: return
-        p.seek(p.index + delta, now()); render(); schedule()
+        p.seek(p.index + delta, now()); checkpoint(true); render(); schedule()
+    }
+    private fun boundary(kind: Playback.Boundary, forward: Boolean) {
+        if (loading) return
+        val p = player ?: return
+        p.seekBoundary(kind, forward, now()); checkpoint(true); render(); schedule()
     }
     private fun changeSpeed(delta: Int) = setSpeed(wpm + delta)
     private fun setSpeed(value: Int) {
@@ -215,9 +246,18 @@ class MainActivity : Activity() {
         val delay = player?.nextDelay(now()) ?: return
         handler.postDelayed(tick, ((delay + 999_999) / 1_000_000).coerceAtLeast(1L))
     }
+    private fun checkpoint(force: Boolean) {
+        val p = player ?: return
+        val key = documentKey ?: return
+        val t = now()
+        if (!force && t - lastCheckpoint < 2_000_000_000L && p.state != Playback.State.FINISHED) return
+        lastCheckpoint = t
+        getPreferences(MODE_PRIVATE).edit().putString("cursor_key", key).putInt("cursor_index", p.index).apply()
+    }
     private fun pause() {
         handler.removeCallbacks(tick)
         player?.pause(now())
+        checkpoint(true)
         if (::play.isInitialized) render()
     }
     private fun render() {

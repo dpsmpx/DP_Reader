@@ -25,7 +25,6 @@ jobs:
         with:
           gradle-version: '8.13'
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-      - uses: android-actions/setup-android@v3
       - name: SDK
         run: bash scripts/prepare-android-sdk.sh
       - name: Unit tests, lint and debug build
@@ -92,6 +91,7 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
+            set -euo pipefail
             adb install -t qa/app/build/outputs/apk/debug/app-debug.apk
             adb install -t qa/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w -r com.dpsmpx.dpreader.test/androidx.test.runner.AndroidJUnitRunner | tee device-result.txt

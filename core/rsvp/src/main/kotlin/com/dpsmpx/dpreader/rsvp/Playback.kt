@@ -49,6 +49,27 @@ class Playback(private val words: List<Word>, initialWpm: Int = ReadingSpeed.DEF
         remaining = ReadingSpeed.durationNanos(wpm)
         deadline = now + remaining
     }
+    enum class Boundary { SENTENCE, PARAGRAPH }
+    /** Previous/next unit start; at end, stop at the last available word. */
+    fun seekBoundary(boundary: Boundary, forward: Boolean, now: Long) {
+        if (words.isEmpty()) return
+        fun end(i: Int): Boolean = when (boundary) {
+            Boundary.SENTENCE -> words[i].sentenceEnd || words[i].paragraphEnd
+            Boundary.PARAGRAPH -> words[i].paragraphEnd
+        }
+        var target = index
+        if (forward) {
+            while (target < words.lastIndex && !end(target)) target++
+            target = (target + 1).coerceAtMost(words.lastIndex)
+        } else {
+            while (target > 0 && !end(target - 1)) target--
+            if (target == index && target > 0) {
+                target--
+                while (target > 0 && !end(target - 1)) target--
+            }
+        }
+        seek(target, now)
+    }
     fun speed(value: Int, now: Long) {
         val before = ReadingSpeed.durationNanos(wpm)
         val left = if (state == State.PLAYING) (deadline - now).coerceIn(0L, before) else remaining

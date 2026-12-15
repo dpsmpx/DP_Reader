@@ -29,6 +29,19 @@ class PlaybackTest {
         assertFalse(p.tick(1_049_999_999)); assertTrue(p.tick(1_050_000_000))
         p.seek(0, 1_050_000_000); assertEquals(0, p.index)
     }
+    @Test fun sentenceAndParagraphNavigation() {
+        val words = (0..5).map { Word("w" + it, SourceRange(it, it+1), it in listOf(1,3,5), it == 3) }
+        val p = Playback(words)
+        p.seekBoundary(Playback.Boundary.SENTENCE, true, 0)
+        assertEquals(2, p.index)
+        p.seekBoundary(Playback.Boundary.PARAGRAPH, true, 0)
+        assertEquals(4, p.index)
+        p.seekBoundary(Playback.Boundary.PARAGRAPH, false, 0)
+        assertEquals(0, p.index)
+        p.seek(3,0)
+        p.seekBoundary(Playback.Boundary.SENTENCE, false, 0)
+        assertEquals(2, p.index)
+    }
     @Test fun emptyAndRestart() {
         val empty = Playback(emptyList()); empty.play(0)
         assertNull(empty.frame); assertNull(empty.nextDelay(0))

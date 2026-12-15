@@ -27,4 +27,8 @@
     <string name="speed_down">−%1$d</string>
     <string name="speed_up">+%1$d</string>
     <string name="large_loaded">Большой текст загружен. Редактирование в поле отключено.</string>
+    <string name="previous_sentence">Пред. предложение</string>
+    <string name="next_sentence">След. предложение</string>
+    <string name="previous_paragraph">Пред. абзац</string>
+    <string name="next_paragraph">След. абзац</string>
 </resources>

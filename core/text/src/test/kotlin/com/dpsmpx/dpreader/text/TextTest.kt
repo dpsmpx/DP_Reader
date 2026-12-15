@@ -13,6 +13,12 @@ class TextTest {
         words.forEach { assertEquals(it.text, source.substring(it.source.start, it.source.endExclusive)) }
         assertTrue(words[1].sentenceEnd)
     }
+    @Test fun commonAbbreviations() {
+        val words = Tokenizer.words("Dr. Smith visited г. Сочи.").toList()
+        assertFalse(words[0].sentenceEnd)
+        assertFalse(words[3].sentenceEnd)
+        assertTrue(words.last().sentenceEnd)
+    }
     @Test fun paragraphsAndEmpty() {
         assertTrue(Tokenizer.words("Один.\n\nДва.").first().paragraphEnd)
         assertFalse(Tokenizer.words("   \n").iterator().hasNext())
