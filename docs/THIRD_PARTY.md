@@ -27,3 +27,5 @@ The strict CI run exposed three missing metadata entries due to incomplete initi
 - org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.8.0 POM — `1239e9dbe1397cd5971342956b2511bc3ace7b641842e4372a088dcfa8b9ad55`
 
 Recorded those three only; original 623 SHA-256 entries untouched (626 total). Updated metadata SHA-256: `da59e84decf431766204df28749ca5dfdbd918134a1f251ab3c314adc2689ec6`. The two BOM hashes also match the existing DPmetaApp and DPpass inventories. This verifies the three added entries, not all prior TOFU pins. No change to strict verification or repository policy.
+
+CI #8 resolved release runtime inventory: `org.jetbrains.kotlin:kotlin-stdlib:2.2.21`, `org.jetbrains:annotations:13.0` only. Runtime audit succeeded; signed APK packaging and final notice check were not reached because instrumentation compilation failed. The remaining original dependency pins are TOFU; strict checks passed for executed configurations.

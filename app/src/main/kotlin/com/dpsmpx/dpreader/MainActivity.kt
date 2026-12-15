@@ -176,7 +176,8 @@ class MainActivity : Activity() {
         }, 42)
     }
     @Deprecated("Legacy activity result used to avoid an extra framework dependency in bootstrap")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    // Public to allow instrumentation to inject synthetic SAF results through the same callback.
+    public override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != 42 || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
