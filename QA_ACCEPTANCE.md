@@ -31,3 +31,5 @@ Performance thresholds beyond functional no-loss requirement to be defined from 
 CI #5 (54c7755) полностью успешен, включая артефакт owner-signed и оба device jobs; не является приёмкой dev.4 или финальной 0.1.0.
 
 CI #6 exact 58d99e7: build, signed artifact checksum and certificate check succeeded. API26: Activity recreate, failure and competing-load test passed; grapheme assertion failed and million-word process crashed. No milestone pass. dev.5 adds strict checksum baseline, portable scanner, process recovery and content-provider tests, crash log and runtime inventory/notice verification; exact-SHA device results pending.
+
+CI #7 exact a35799c: strict classpath verification failed before compilation; three missing metadata files now pinned after byte comparison between Central and mirror. New exact-SHA verification pending; no milestone pass.

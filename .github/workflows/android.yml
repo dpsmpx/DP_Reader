@@ -63,6 +63,7 @@ jobs:
         with:
           name: reports-${{ github.sha }}
           path: |
+            build/reports/dependency-verification/
             core/**/build/reports/tests/
             app/build/reports/
           if-no-files-found: warn

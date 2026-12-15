@@ -15,7 +15,8 @@
 - [x] CI #5 exact SHA 54c7755: build, owner-signed APK, device API26/35 прошли.
 - [x] Gradle Wrapper 8.13: официальные SHA-256 JAR/дистрибутива, CI использует wrapper.
 - [x] Зафиксировать candidate metadata из CI #6 (352 компонента / 623 артефакта SHA-256, metadata проверяется, без доверенных исключений); структурный аудит и сравнение Git blob выполнены.
-- [ ] Подтвердить strict CI; независимая проверка всех checksum по upstream не выполнена (TOFU baseline).
+- [x] CI #7: три отсутствовавшие POM/BOM/module metadata записи проверены по Maven Central и зеркалу, добавлены без изменения прежних 623 SHA-256; 626 всего. Добавлена выгрузка отчётов об ошибках verification.
+- [ ] Подтвердить strict CI после исправления; предыдущий CI #7 упал на classpath до компиляции. Независимая сверка всех старых checksum ещё не выполнена (TOFU baseline).
 - [x] Улучшить стартовый экран: сначала чтение, затем источник; доступная перемотка и настройка размера слова с preview.
 - [ ] Измерить Material 3 Compose vs Views (пока выбраны platform Views без новых runtime-зависимостей; фактического сравнительного бенчмарка нет).
 - [x] Extended grapheme ranges и самостоятельные emoji/symbol tokens, keycaps, сокращения с кавычками, инициалы, длинная цепочка дефисов; fixtures JVM/Android.

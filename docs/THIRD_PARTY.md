@@ -19,3 +19,11 @@ The release runtime audit checks pinned module coordinates against an explicit n
 
 CI #6 exact 58d99e7 candidate ZIP artifact 16930697402 yielded verification-metadata.xml SHA-256 `00febefabc9fc7abe43f379f543454311b588d4cc96d76ff99bea2dca76a1827`. Reviewed structure: 352 components, 623 artifacts, each a single well-formed SHA-256; verify-metadata=true; no trusted/ignored artifact exceptions. Signature verification is not configured; hash pinning is strict. Git blob matched the local file. This is a trust-on-first-use baseline from the successful CI build, not independent upstream authentication of every artifact (direct upstream checksum access unavailable). Do not regenerate automatically or weaken verification; independently review any future change. Strict CI now uses committed metadata. 
 
+
+### CI #7 repair — 2026-12-16
+The strict CI run exposed three missing metadata entries due to incomplete initial candidate coverage, not changed checksums. The following three files were independently downloaded from repo.maven.apache.org and maven-central.storage-download.googleapis.com and were byte-identical:
+- com.google.guava:guava-parent:33.3.1-jre POM — `55441db27e8869dfefe053059bdf478bdc7e95585642bf391f0023345fd56287`
+- org.junit:junit-bom:5.10.2 module — `de23b114b3e4119a8fe6eb17bed5a3852816698bace67071579d6d927ebb080a`
+- org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.8.0 POM — `1239e9dbe1397cd5971342956b2511bc3ace7b641842e4372a088dcfa8b9ad55`
+
+Recorded those three only; original 623 SHA-256 entries untouched (626 total). Updated metadata SHA-256: `da59e84decf431766204df28749ca5dfdbd918134a1f251ab3c314adc2689ec6`. The two BOM hashes also match the existing DPmetaApp and DPpass inventories. This verifies the three added entries, not all prior TOFU pins. No change to strict verification or repository policy.
