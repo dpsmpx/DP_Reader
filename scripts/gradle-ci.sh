@@ -10,7 +10,7 @@ if [[ "${DP_CENTRAL_MIRROR:-false}" == true ]]; then
   repo_args+=(-Pdp.centralMirror=true)
 fi
 for attempt in 1 2 3; do
-  if gradle --console=plain "${repo_args[@]}" "$@" 2>&1 | tee "$log"; then
+  if ./gradlew --console=plain "${repo_args[@]}" "$@" 2>&1 | tee "$log"; then
     exit 0
   else
     codes=("${PIPESTATUS[@]}")

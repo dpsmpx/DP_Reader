@@ -1,0 +1,10 @@
+<resources>
+    <item type="id" name="reader_status" />
+    <item type="id" name="reader_word" />
+    <item type="id" name="reader_progress" />
+    <item type="id" name="reader_position" />
+    <item type="id" name="reader_play" />
+    <item type="id" name="reader_next" />
+    <item type="id" name="reader_source" />
+    <item type="id" name="reader_load" />
+</resources>

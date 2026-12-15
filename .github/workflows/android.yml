@@ -23,14 +23,29 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Verify pinned Gradle wrapper
+        run: echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.13'
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: SDK
         run: bash scripts/prepare-android-sdk.sh
       - name: Unit tests, lint and debug build
-        run: bash scripts/gradle-ci.sh --no-daemon :core:text:test :core:rsvp:test :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+        run: |
+          set -euo pipefail
+          args=()
+          # Bootstrap a candidate metadata file for manual review; never overwrite committed metadata.
+          if [[ ! -f gradle/verification-metadata.xml ]]; then
+            args+=(--write-verification-metadata sha256 :app:assembleRelease)
+          fi
+          bash scripts/gradle-ci.sh --no-daemon "${args[@]}" :core:text:test :core:rsvp:test :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Upload dependency verification candidate
+        if: always() && hashFiles('gradle/verification-metadata.xml') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-verification-${{ github.sha }}
+          path: gradle/verification-metadata.xml
+          if-no-files-found: error
       - name: Verify test-signed APK
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
@@ -97,10 +112,13 @@ jobs:
             adb install -t qa/app/build/outputs/apk/debug/app-debug.apk
             adb install -t qa/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w -r com.dpsmpx.dpreader.test/androidx.test.runner.AndroidJUnitRunner | tee device-result.txt
+            adb logcat -d -s DPReaderQA:I '*:S' > device-metrics.txt
             grep -Eq '^OK \([1-9][0-9]* tests?\)' device-result.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: device-api-${{ matrix.api }}-${{ github.sha }}
-          path: device-result.txt
+          path: |
+            device-result.txt
+            device-metrics.txt
           if-no-files-found: warn

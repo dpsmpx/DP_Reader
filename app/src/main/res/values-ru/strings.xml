@@ -31,4 +31,11 @@
     <string name="next_sentence">След. предложение</string>
     <string name="previous_paragraph">Пред. абзац</string>
     <string name="next_paragraph">След. абзац</string>
+    <string name="source_title">Источник текста</string>
+    <string name="seek_position">Позиция чтения</string>
+    <string name="appearance">Внешний вид</string>
+    <string name="preview_word">Чтение</string>
+    <string name="font_size">Размер слова</string>
+    <string name="font_value">Размер слова: %1$d sp</string>
+    <string name="skip_intro">Пропустить</string>
 </resources>

@@ -35,6 +35,15 @@ class MainActivity : Activity() {
     private var documentKey: String? = null
     private var lastCheckpoint = 0L
     private var largeDocument = false
+    private var fontSize = 34
+    private var dragging = false
+    private var introShowing = false
+    private var restoredDraft: String? = null
+    private var restoredMarkdown = false
+    private lateinit var loadButton: Button
+    private lateinit var openButton: Button
+    private lateinit var helpButton: Button
+    private lateinit var position: SeekBar
     private var wpm = ReadingSpeed.DEFAULT
     private lateinit var source: EditText
     private lateinit var markdown: CheckBox
@@ -60,6 +69,9 @@ class MainActivity : Activity() {
         val prefs = getPreferences(MODE_PRIVATE)
         wpm = ReadingSpeed.clamp(prefs.getInt("wpm", ReadingSpeed.DEFAULT))
         step = prefs.getInt("step", ReadingSpeed.DEFAULT_STEP).coerceIn(1, 200)
+        fontSize = prefs.getInt("font_size", 34).coerceIn(18, 60)
+        restoredDraft = savedInstanceState?.getString("draft")
+        restoredMarkdown = savedInstanceState?.getBoolean("draft_md") ?: false
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12)) }
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
         scroll.setOnApplyWindowInsetsListener { v, insets ->
@@ -79,20 +91,36 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             views.forEach { addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)) }
         }
-        root.addView(label(R.string.app_name, 26f))
-        root.addView(button(R.string.help) { introduction() })
-        source = EditText(this).apply { isSaveEnabled = false; hint = getString(R.string.source_hint); minLines = 2; maxLines = 4; setText(getString(R.string.demo)) }
-        root.addView(source)
-        markdown = CheckBox(this).apply { setText(R.string.markdown) }
-        root.addView(markdown)
-        root.addView(row(button(R.string.load_text) { loadEditor() }, button(R.string.open_file) { openFile() }))
-        status = label(R.string.ready); root.addView(status)
-        word = TextView(this).apply { gravity = Gravity.CENTER; textSize = 34f; minHeight = dp(100); maxLines = 3 }
+        root.addView(label(R.string.app_name, 26f).apply { if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true })
+        status = label(R.string.ready).apply { id = R.id.reader_status; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        root.addView(status)
+        word = TextView(this).apply {
+            id = R.id.reader_word
+            gravity = Gravity.CENTER; textSize = fontSize.toFloat(); minHeight = dp(112)
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+        }
         root.addView(word, LinearLayout.LayoutParams(-1, -2))
-        progress = label(R.string.ready); progress.gravity = Gravity.CENTER; root.addView(progress)
-        play = button(R.string.play) { toggle() }
+        progress = label(R.string.ready).apply { id = R.id.reader_progress; gravity = Gravity.CENTER }; root.addView(progress)
+        position = SeekBar(this).apply {
+            id = R.id.reader_position
+            contentDescription = getString(R.string.seek_position)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onStartTrackingTouch(bar: SeekBar) { dragging = true; pause() }
+                override fun onStopTrackingTouch(bar: SeekBar) {
+                    dragging = false
+                    seekTo(bar.progress)
+                }
+                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                    if (fromUser && !dragging) seekTo(value)
+                    else if (fromUser) this@MainActivity.progress.text =
+                        getString(R.string.progress, value + 1, player?.size ?: 0)
+                }
+            })
+        }
+        root.addView(position)
+        play = button(R.string.play) { toggle() }.apply { id = R.id.reader_play }
         previous = button(R.string.previous) { seek(-1) }
-        next = button(R.string.next) { seek(1) }
+        next = button(R.string.next) { seek(1) }.apply { id = R.id.reader_next }
         root.addView(row(previous, play, next))
         root.addView(row(button(R.string.previous_sentence) { boundary(Playback.Boundary.SENTENCE, false) }, button(R.string.next_sentence) { boundary(Playback.Boundary.SENTENCE, true) }))
         root.addView(row(button(R.string.previous_paragraph) { boundary(Playback.Boundary.PARAGRAPH, false) }, button(R.string.next_paragraph) { boundary(Playback.Boundary.PARAGRAPH, true) }))
@@ -100,17 +128,44 @@ class MainActivity : Activity() {
         slower = button(R.string.slower) { changeSpeed(-step) }
         faster = button(R.string.faster) { changeSpeed(step) }
         root.addView(row(slower, faster))
-        root.addView(button(R.string.speed_settings) { speedSettings() })
+        root.addView(row(button(R.string.speed_settings) { speedSettings() }, button(R.string.appearance) { appearanceSettings() }))
+        root.addView(label(R.string.source_title, 20f).apply {
+            setPadding(0, dp(18), 0, 0)
+            if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+        })
+        source = EditText(this).apply {
+            id = R.id.reader_source; isSaveEnabled = false
+            hint = getString(R.string.source_hint); minLines = 2; maxLines = 4
+            setText(getString(R.string.demo))
+        }
+        root.addView(source)
+        markdown = CheckBox(this).apply { setText(R.string.markdown) }
+        root.addView(markdown)
+        loadButton = button(R.string.load_text) { loadEditor() }.apply { id = R.id.reader_load }
+        openButton = button(R.string.open_file) { openFile() }
+        root.addView(row(loadButton, openButton))
+        helpButton = button(R.string.help) { introduction() }
+        root.addView(helpButton)
         render()
         restoreSession()
-        if (!prefs.getBoolean("introduced", false)) introduction()
+
+    }
+    private fun maybeIntroduction() {
+        if (resumed && !loading && !getPreferences(MODE_PRIVATE).getBoolean("introduced", false)) introduction()
     }
     private fun introduction() {
+        if (loading || introShowing) return
+        introShowing = true
         pause()
+        fun seen() { getPreferences(MODE_PRIVATE).edit().putBoolean("introduced", true).apply() }
         AlertDialog.Builder(this).setTitle(R.string.intro_title).setMessage(R.string.intro_body)
             .setPositiveButton(R.string.start_demo) { _, _ ->
-                getPreferences(MODE_PRIVATE).edit().putBoolean("introduced", true).apply()
-            }.show()
+                seen()
+                val demo = getString(R.string.demo)
+                loadAsync { Triple(demo, false, true) }
+            }
+            .setNegativeButton(R.string.skip_intro) { _, _ -> seen() }
+            .setOnCancelListener { seen() }.setOnDismissListener { introShowing = false }.show()
     }
     private fun openFile() {
         pause()
@@ -149,6 +204,7 @@ class MainActivity : Activity() {
         }
     }
     private fun loadAsync(restore: Boolean = false, input: () -> Triple<String, Boolean, Boolean>) {
+        if (loading) return
         pause()
         val request = ++generation
         loading = true
@@ -175,6 +231,10 @@ class MainActivity : Activity() {
                         source.setText(if (!largeDocument) text else "")
                         markdown.isChecked = md
                     }
+                    if (restore) {
+                        restoredDraft?.let { source.setText(it); markdown.isChecked = restoredMarkdown }
+                        restoredDraft = null
+                    }
                     documentKey = key
                     player = Playback(tokens, wpm)
                     val prefs = getPreferences(MODE_PRIVATE)
@@ -184,11 +244,19 @@ class MainActivity : Activity() {
                     checkpoint(true)
                     status.setText(if (largeDocument) R.string.large_loaded else R.string.ready)
                     render()
-                }.onFailure { status.setText(R.string.error); render() }
+                }.onFailure {
+                    if (restore) {
+                        restoredDraft?.let { source.setText(it); markdown.isChecked = restoredMarkdown }
+                        restoredDraft = null
+                    }
+                    status.setText(R.string.error); render()
+                }
+                if (restore) maybeIntroduction()
             }
         }
     }
     private fun toggle() {
+        if (loading) return
         val p = player ?: return
         if (p.state == Playback.State.PLAYING) pause()
         else {
@@ -198,7 +266,12 @@ class MainActivity : Activity() {
     }
     private fun seek(delta: Int) {
         val p = player ?: return
-        p.seek(p.index + delta, now()); checkpoint(true); render(); schedule()
+        seekTo(p.index + delta)
+    }
+    private fun seekTo(target: Int) {
+        if (loading) return
+        val p = player ?: return
+        p.seek(target, now()); checkpoint(true); render(); schedule()
     }
     private fun boundary(kind: Playback.Boundary, forward: Boolean) {
         if (loading) return
@@ -240,6 +313,35 @@ class MainActivity : Activity() {
         }
         dialog.show()
     }
+    private fun appearanceSettings() {
+        pause()
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(12), dp(24), dp(12)) }
+        val preview = TextView(this).apply {
+            text = getString(R.string.preview_word); gravity = Gravity.CENTER; textSize = fontSize.toFloat()
+        }
+        val sizeLabel = TextView(this).apply { text = getString(R.string.font_value, fontSize) }
+        var chosen = fontSize
+        val slider = SeekBar(this).apply {
+            max = 42; progress = fontSize - 18; contentDescription = getString(R.string.font_size)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onStartTrackingTouch(bar: SeekBar) {}
+                override fun onStopTrackingTouch(bar: SeekBar) {}
+                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                    chosen = value + 18
+                    preview.textSize = chosen.toFloat()
+                    sizeLabel.text = getString(R.string.font_value, chosen)
+                }
+            })
+        }
+        panel.addView(preview); panel.addView(sizeLabel); panel.addView(slider)
+        AlertDialog.Builder(this).setTitle(R.string.appearance).setView(panel)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                fontSize = chosen
+                word.textSize = fontSize.toFloat()
+                getPreferences(MODE_PRIVATE).edit().putInt("font_size", fontSize).apply()
+            }.show()
+    }
     private fun schedule() {
         handler.removeCallbacks(tick)
         if (!resumed) return
@@ -268,11 +370,29 @@ class MainActivity : Activity() {
         slower.text = getString(R.string.speed_down, step)
         faster.text = getString(R.string.speed_up, step)
         play.setText(if (p?.state == Playback.State.PLAYING) R.string.pause else R.string.play)
+        if (!dragging) {
+            position.max = ((p?.size ?: 0) - 1).coerceAtLeast(0)
+            position.progress = p?.index ?: 0
+        }
+        position.isEnabled = !loading && (p?.size ?: 0) > 1
+        loadButton.isEnabled = !loading
+        openButton.isEnabled = !loading
+        helpButton.isEnabled = !loading
+        source.isEnabled = !loading
+        markdown.isEnabled = !loading
         play.isEnabled = !loading && p != null && p.size > 0
         previous.isEnabled = !loading && p != null && p.index > 0
         next.isEnabled = !loading && p != null && p.index + 1 < p.size
     }
-    override fun onResume() { super.onResume(); resumed = true }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val draft = restoredDraft ?: source.text.toString()
+        if (!largeDocument && draft.length <= 32_000) {
+            outState.putString("draft", draft)
+            outState.putBoolean("draft_md", if (restoredDraft != null) restoredMarkdown else markdown.isChecked)
+        }
+    }
+    override fun onResume() { super.onResume(); resumed = true; maybeIntroduction() }
     override fun onPause() { resumed = false; pause(); super.onPause() }
     override fun onDestroy() { generation++; pending?.cancel(true); handler.removeCallbacksAndMessages(null); worker.shutdownNow(); super.onDestroy() }
 }

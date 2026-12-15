@@ -9,8 +9,8 @@ android {
         applicationId = "com.dpsmpx.dpreader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.1.0-dev.3"
+        versionCode = 4
+        versionName = "0.1.0-dev.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val releaseStore = System.getenv("DP_RELEASE_KEYSTORE")
@@ -39,5 +39,6 @@ dependencies {
     implementation(project(":core:text"))
     implementation(project(":core:rsvp"))
     androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:core:1.6.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

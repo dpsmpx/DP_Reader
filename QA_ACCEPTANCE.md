@@ -17,3 +17,15 @@
 - [ ] CI unit + lint + integration/device QA, no weakening, exact SHA artifacts and release verification; physical tests if available, missing evidence explicitly tracked.
 
 Performance thresholds beyond functional no-loss requirement to be defined from baseline on identified devices; no fabricated measurements. APK/CPU/GPU/RAM/energy report includes device, build, method, sample counts, known limitations.
+
+## Ворота пререлиза 0.1.0 (не приёмка 1.0.0)
+
+Владелец разрешил подписанный пререлиз только после завершения этапа 0.1.0. Новые режимы и полноценная библиотека остаются будущими этапами.
+- [ ] Exact-SHA CI финального коммита: unit, lint, API26/35, подпись владельца.
+- [ ] Classic, TXT/MD, RU/EN, onboarding/demo и настройки; проверены пауза, перемотка, скорость, сохранение и восстановление позиции.
+- [ ] Unicode fixtures (включая emoji, комбинируемые знаки и сокращения) и million-word build/seek на обоих API; явно раскрыть ограничения in-memory индекса.
+- [ ] Проверка пересоздания Activity, реального process death, отказа/отмены импорта и отсутствия потери принятого документа.
+- [ ] Проверенный Gradle Wrapper, reviewed dependency verification metadata, лицензии build и runtime компонентов, source/README/release notes с ограничениями.
+- [ ] APK versionName 0.1.0, постоянная подпись с проверенным сертификатом, SHA-256 APK и точный source SHA. Только prerelease, не stable/latest; проверить, что APK и checksums действительно доступны в GitHub Releases. Не создавать тег/релиз на незавершённом dev-коммите.
+
+CI #5 (54c7755) полностью успешен, включая артефакт owner-signed и оба device jobs; не является приёмкой dev.4 или финальной 0.1.0.

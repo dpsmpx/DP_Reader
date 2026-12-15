@@ -31,4 +31,11 @@
     <string name="next_sentence">Next sentence</string>
     <string name="previous_paragraph">Previous paragraph</string>
     <string name="next_paragraph">Next paragraph</string>
+    <string name="source_title">Text source</string>
+    <string name="seek_position">Reading position</string>
+    <string name="appearance">Appearance</string>
+    <string name="preview_word">Reading</string>
+    <string name="font_size">Word size</string>
+    <string name="font_value">Word size: %1$d sp</string>
+    <string name="skip_intro">Skip</string>
 </resources>

@@ -13,6 +13,7 @@ object TextInput {
         val out = java.io.ByteArrayOutputStream()
         val buffer = ByteArray(8192)
         while (true) {
+            if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
             val n = input.read(buffer)
             if (n < 0) break
             if (n == 0) {
