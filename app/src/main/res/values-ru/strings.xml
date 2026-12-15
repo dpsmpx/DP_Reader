@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">DP Reader</string>
+    <string name="intro_title">Читайте по одному слову</string>
+    <string name="intro_body">RSVP показывает слова в фиксированной области. Начинайте с комфортного темпа, делайте паузы и проверяйте, что запомнили. Высокая скорость не гарантирует понимания.</string>
+    <string name="start_demo">Попробовать</string>
+    <string name="demo">Начните с комфортного темпа. Прочитайте каждое слово, затем вспомните смысл предложения.</string>
+    <string name="source_hint">Введите или вставьте текст</string>
+    <string name="open_file">Открыть TXT / MD</string>
+    <string name="load_text">Загрузить текст</string>
+    <string name="play">Читать</string>
+    <string name="pause">Пауза</string>
+    <string name="previous">Назад</string>
+    <string name="next">Вперёд</string>
+    <string name="slower">−5</string>
+    <string name="faster">+5</string>
+    <string name="speed">%1$d слов/мин</string>
+    <string name="progress">%1$d / %2$d</string>
+    <string name="markdown">Markdown</string>
+    <string name="empty">Нет слов для чтения</string>
+    <string name="loading">Обработка текста…</string>
+    <string name="error">Не удалось прочитать текст. Проверьте кодировку и размер.</string>
+    <string name="help">Знакомство</string>
+    <string name="ready">Готово</string>
+</resources>

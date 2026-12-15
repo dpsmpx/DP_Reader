@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.dpsmpx.dpreader
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.OpenableColumns
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.widget.*
+import com.dpsmpx.dpreader.model.ReadingSpeed
+import com.dpsmpx.dpreader.rsvp.Playback
+import com.dpsmpx.dpreader.text.TextInput
+import com.dpsmpx.dpreader.text.Tokenizer
+import java.util.concurrent.Executors
+
+class MainActivity : Activity() {
+    private val handler = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor()
+    private var generation = 0
+    private var resumed = false
+    private var player: Playback? = null
+    private var wpm = ReadingSpeed.DEFAULT
+    private lateinit var source: EditText
+    private lateinit var markdown: CheckBox
+    private lateinit var word: TextView
+    private lateinit var speed: TextView
+    private lateinit var progress: TextView
+    private lateinit var play: Button
+    private lateinit var previous: Button
+    private lateinit var next: Button
+    private lateinit var status: TextView
+    private val tick = Runnable {
+        if (resumed) {
+            player?.tick(now())
+            render()
+            schedule()
+        }
+    }
+    private fun now() = SystemClock.elapsedRealtimeNanos()
+    private fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val prefs = getPreferences(MODE_PRIVATE)
+        wpm = ReadingSpeed.clamp(prefs.getInt("wpm", ReadingSpeed.DEFAULT))
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12)) }
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
+        scroll.setOnApplyWindowInsetsListener { v, insets ->
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            } else {
+                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            }
+            insets
+        }
+        setContentView(scroll)
+        scroll.requestApplyInsets()
+        fun label(text: Int, size: Float = 16f) = TextView(this).apply { setText(text); textSize = size }
+        fun button(text: Int, action: () -> Unit) = Button(this).apply { setText(text); setOnClickListener { action() } }
+        fun row(vararg views: View) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            views.forEach { addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)) }
+        }
+        root.addView(label(R.string.app_name, 26f))
+        root.addView(button(R.string.help) { introduction() })
+        source = EditText(this).apply { id = View.generateViewId(); hint = getString(R.string.source_hint); minLines = 2; maxLines = 4; setText(getString(R.string.demo)) }
+        root.addView(source)
+        markdown = CheckBox(this).apply { setText(R.string.markdown) }
+        root.addView(markdown)
+        root.addView(row(button(R.string.load_text) { loadEditor() }, button(R.string.open_file) { openFile() }))
+        status = label(R.string.ready); root.addView(status)
+        word = TextView(this).apply { gravity = Gravity.CENTER; textSize = 34f; minHeight = dp(100); maxLines = 3 }
+        root.addView(word, LinearLayout.LayoutParams(-1, -2))
+        progress = label(R.string.ready); progress.gravity = Gravity.CENTER; root.addView(progress)
+        play = button(R.string.play) { toggle() }
+        previous = button(R.string.previous) { seek(-1) }
+        next = button(R.string.next) { seek(1) }
+        root.addView(row(previous, play, next))
+        speed = label(R.string.ready); speed.gravity = Gravity.CENTER; root.addView(speed)
+        root.addView(row(button(R.string.slower) { changeSpeed(-ReadingSpeed.DEFAULT_STEP) }, button(R.string.faster) { changeSpeed(ReadingSpeed.DEFAULT_STEP) }))
+        render()
+        loadEditor()
+        if (!prefs.getBoolean("introduced", false)) introduction()
+    }
+    private fun introduction() {
+        pause()
+        AlertDialog.Builder(this).setTitle(R.string.intro_title).setMessage(R.string.intro_body)
+            .setPositiveButton(R.string.start_demo) { _, _ ->
+                getPreferences(MODE_PRIVATE).edit().putBoolean("introduced", true).apply()
+            }.show()
+    }
+    private fun openFile() {
+        pause()
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain", "text/markdown", "text/x-markdown", "application/octet-stream"))
+        }, 42)
+    }
+    @Deprecated("Legacy activity result used to avoid an extra framework dependency in bootstrap")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 42 || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        loadAsync {
+            val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }.orEmpty()
+            val isMd = name.endsWith(".md", true) || name.endsWith(".markdown", true) ||
+                contentResolver.getType(uri) in setOf("text/markdown", "text/x-markdown")
+            val text = contentResolver.openInputStream(uri)?.use { TextInput.readUtf8(it) } ?: error("No stream")
+            Triple(text, isMd, true)
+        }
+    }
+    private fun loadEditor() {
+        val text = source.text.toString()
+        val md = markdown.isChecked
+        loadAsync { Triple(text, md, false) }
+    }
+    private fun loadAsync(input: () -> Triple<String, Boolean, Boolean>) {
+        pause()
+        val request = ++generation
+        status.setText(R.string.loading)
+        worker.execute {
+            val result = runCatching {
+                val (text, md, imported) = input()
+                // Initial in-memory player; bounded streaming index is scheduled for 0.2.
+                val tokens = Tokenizer.words(text, md).take(100_001).toList()
+                require(tokens.size <= 100_000) { "Bootstrap word limit" }
+                Triple(text, md, tokens) to imported
+            }
+            handler.post {
+                if (isDestroyed || request != generation) return@post
+                result.onSuccess { (payload, imported) ->
+                    val (text, md, tokens) = payload
+                    if (imported) { source.setText(text); markdown.isChecked = md }
+                    player = Playback(tokens, wpm)
+                    status.setText(if (tokens.isEmpty()) R.string.empty else R.string.ready)
+                    render()
+                }.onFailure { status.setText(R.string.error) }
+            }
+        }
+    }
+    private fun toggle() {
+        val p = player ?: return
+        if (p.state == Playback.State.PLAYING) pause()
+        else {
+            if (p.state == Playback.State.FINISHED) p.seek(0, now())
+            p.play(now()); render(); schedule()
+        }
+    }
+    private fun seek(delta: Int) {
+        val p = player ?: return
+        p.seek(p.index + delta, now()); render(); schedule()
+    }
+    private fun changeSpeed(delta: Int) {
+        wpm = ReadingSpeed.clamp(wpm + delta)
+        player?.speed(wpm, now())
+        getPreferences(MODE_PRIVATE).edit().putInt("wpm", wpm).apply()
+        render(); schedule()
+    }
+    private fun schedule() {
+        handler.removeCallbacks(tick)
+        if (!resumed) return
+        val delay = player?.nextDelay(now()) ?: return
+        handler.postDelayed(tick, ((delay + 999_999) / 1_000_000).coerceAtLeast(1L))
+    }
+    private fun pause() {
+        handler.removeCallbacks(tick)
+        player?.pause(now())
+        if (::play.isInitialized) render()
+    }
+    private fun render() {
+        val p = player
+        word.text = p?.frame?.word?.text.orEmpty()
+        progress.text = getString(R.string.progress, if (p == null || p.size == 0) 0 else p.index + 1, p?.size ?: 0)
+        speed.text = getString(R.string.speed, wpm)
+        play.setText(if (p?.state == Playback.State.PLAYING) R.string.pause else R.string.play)
+        play.isEnabled = p != null && p.size > 0
+        previous.isEnabled = p != null && p.index > 0
+        next.isEnabled = p != null && p.index + 1 < p.size
+    }
+    override fun onResume() { super.onResume(); resumed = true }
+    override fun onPause() { resumed = false; pause(); super.onPause() }
+    override fun onDestroy() { generation++; handler.removeCallbacksAndMessages(null); worker.shutdownNow(); super.onDestroy() }
+}
