@@ -15,7 +15,7 @@ unset KEYSTORE_BASE64
 test -s "$DP_RELEASE_KEYSTORE"
 # Derive expected fingerprint from the actual configured certificate, not APK metadata.
 expected="$(keytool -exportcert -keystore "$DP_RELEASE_KEYSTORE" -alias "$KEY_ALIAS" -storepass:env KEYSTORE_PASSWORD | sha256sum | cut -d' ' -f1)"
-gradle --no-daemon :app:assembleRelease
+bash scripts/gradle-ci.sh --no-daemon :app:assembleRelease
 sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?SDK missing}}"
 apk=app/build/outputs/apk/release/app-release.apk
 test -s "$apk"
