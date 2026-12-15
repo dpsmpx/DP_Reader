@@ -85,6 +85,20 @@ class TextTest {
             Thread.interrupted()
         }
     }
+    @Test fun pairedFlagsAndAdjacentEmoji() {
+        val sample = "🇷🇺🇬🇧👩🏽‍💻👨‍👩‍👧‍👦"
+        val expected = listOf("🇷🇺", "🇬🇧", "👩🏽‍💻", "👨‍👩‍👧‍👦")
+        assertEquals(expected, Graphemes.ranges(sample).map { sample.substring(it.start, it.endExclusive) }.toList())
+        assertEquals(expected, WordIndex.build(sample).map { it.text })
+    }
+    @Test fun paragraphAndPunctuationScanner() {
+        val source = "Dr. Smith, 3.14!\r\n \t\r\nСледующий."
+        val words = WordIndex.build(source)
+        assertEquals(listOf("Dr.", "Smith,", "3.14!", "Следующий."), words.map { it.text })
+        assertFalse(words.first().sentenceEnd)
+        assertTrue(words[2].sentenceEnd)
+        assertTrue(words[2].paragraphEnd)
+    }
     @Test fun lazyMillionWords() {
         val source = "слово ".repeat(1_000_000)
         assertEquals(1_000_000, Tokenizer.words(source).count())

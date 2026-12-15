@@ -31,21 +31,7 @@ jobs:
       - name: SDK
         run: bash scripts/prepare-android-sdk.sh
       - name: Unit tests, lint and debug build
-        run: |
-          set -euo pipefail
-          args=()
-          # Bootstrap a candidate metadata file for manual review; never overwrite committed metadata.
-          if [[ ! -f gradle/verification-metadata.xml ]]; then
-            args+=(--write-verification-metadata sha256 :app:assembleRelease)
-          fi
-          bash scripts/gradle-ci.sh --no-daemon "${args[@]}" :core:text:test :core:rsvp:test :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
-      - name: Upload dependency verification candidate
-        if: always() && hashFiles('gradle/verification-metadata.xml') != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: dependency-verification-${{ github.sha }}
-          path: gradle/verification-metadata.xml
-          if-no-files-found: error
+        run: bash scripts/gradle-ci.sh --no-daemon --dependency-verification strict :core:text:test :core:rsvp:test :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:auditReleaseRuntime
       - name: Verify test-signed APK
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
@@ -107,13 +93,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: |
-            set -euo pipefail
-            adb install -t qa/app/build/outputs/apk/debug/app-debug.apk
-            adb install -t qa/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell am instrument -w -r com.dpsmpx.dpreader.test/androidx.test.runner.AndroidJUnitRunner | tee device-result.txt
-            adb logcat -d -s DPReaderQA:I '*:S' > device-metrics.txt
-            grep -Eq '^OK \([1-9][0-9]* tests?\)' device-result.txt
+          script: bash scripts/device-qa.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -121,4 +101,7 @@ jobs:
           path: |
             device-result.txt
             device-metrics.txt
+            device-crash.txt
+            recovery-seed.txt
+            recovery-verify.txt
           if-no-files-found: warn

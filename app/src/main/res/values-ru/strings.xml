@@ -38,4 +38,10 @@
     <string name="font_size">Размер слова</string>
     <string name="font_value">Размер слова: %1$d sp</string>
     <string name="skip_intro">Пропустить</string>
+    <string name="unsupported_file">Поддерживаются только файлы TXT и Markdown.</string>
+    <string name="about">О программе</string>
+    <string name="about_summary">Офлайн-читалка RSVP. Свободное ПО, GNU GPL v3. Автор: dpsmpx. Без телеметрии и аккаунта.\nВерсия: %1$s</string>
+    <string name="repo">Репозиторий</string>
+    <string name="licenses">Лицензии</string>
+    <string name="license_error">Не удалось открыть тексты лицензий.</string>
 </resources>

@@ -145,7 +145,7 @@ class MainActivity : Activity() {
         openButton = button(R.string.open_file) { openFile() }
         root.addView(row(loadButton, openButton))
         helpButton = button(R.string.help) { introduction() }
-        root.addView(helpButton)
+        root.addView(row(helpButton, button(R.string.about) { pause(); AboutDialog.show(this) }))
         render()
         restoreSession()
 
@@ -171,7 +171,7 @@ class MainActivity : Activity() {
         pause()
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "text/*"
+            type = "*/*"
             putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain", "text/markdown", "text/x-markdown", "application/octet-stream"))
         }, 42)
     }
@@ -181,11 +181,11 @@ class MainActivity : Activity() {
         if (requestCode != 42 || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         loadAsync {
+            require(uri.scheme == "content") { "Unsupported URI scheme" }
             val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                 if (it.moveToFirst()) it.getString(0) else null
             }.orEmpty()
-            val isMd = name.endsWith(".md", true) || name.endsWith(".markdown", true) ||
-                contentResolver.getType(uri) in setOf("text/markdown", "text/x-markdown")
+            val isMd = ImportFormat.isMarkdown(name, contentResolver.getType(uri))
             val text = contentResolver.openInputStream(uri)?.use { TextInput.readUtf8(it) } ?: error("No stream")
             Triple(text, isMd, true)
         }
@@ -249,7 +249,7 @@ class MainActivity : Activity() {
                         restoredDraft?.let { source.setText(it); markdown.isChecked = restoredMarkdown }
                         restoredDraft = null
                     }
-                    status.setText(R.string.error); render()
+                    status.setText(if (it is ImportFormat.Unsupported) R.string.unsupported_file else R.string.error); render()
                 }
                 if (restore) maybeIntroduction()
             }

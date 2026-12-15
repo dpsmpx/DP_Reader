@@ -29,3 +29,5 @@ Performance thresholds beyond functional no-loss requirement to be defined from 
 - [ ] APK versionName 0.1.0, постоянная подпись с проверенным сертификатом, SHA-256 APK и точный source SHA. Только prerelease, не stable/latest; проверить, что APK и checksums действительно доступны в GitHub Releases. Не создавать тег/релиз на незавершённом dev-коммите.
 
 CI #5 (54c7755) полностью успешен, включая артефакт owner-signed и оба device jobs; не является приёмкой dev.4 или финальной 0.1.0.
+
+CI #6 exact 58d99e7: build, signed artifact checksum and certificate check succeeded. API26: Activity recreate, failure and competing-load test passed; grapheme assertion failed and million-word process crashed. No milestone pass. dev.5 adds strict checksum baseline, portable scanner, process recovery and content-provider tests, crash log and runtime inventory/notice verification; exact-SHA device results pending.

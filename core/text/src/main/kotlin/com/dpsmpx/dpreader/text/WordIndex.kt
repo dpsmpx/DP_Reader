@@ -31,7 +31,8 @@ class WordIndex private constructor(
             var offsets = IntArray(capacity * 2)
             var flags = ByteArray(capacity)
             var size = 0
-            for (word in Tokenizer.words(source, markdown)) {
+            val scanner = Tokenizer.scanner(source, markdown)
+            while (scanner.next()) {
                 if (size and 1023 == 0 && Thread.currentThread().isInterrupted) throw CancellationException()
                 require(size < maxWords) { "Word limit exceeded" }
                 if (size == capacity) {
@@ -39,9 +40,9 @@ class WordIndex private constructor(
                     offsets = offsets.copyOf(capacity * 2)
                     flags = flags.copyOf(capacity)
                 }
-                offsets[size * 2] = word.source.start
-                offsets[size * 2 + 1] = word.source.endExclusive
-                flags[size] = ((if (word.sentenceEnd) 1 else 0) or (if (word.paragraphEnd) 2 else 0)).toByte()
+                offsets[size * 2] = scanner.start
+                offsets[size * 2 + 1] = scanner.end
+                flags[size] = scanner.flags.toByte()
                 size++
             }
             return WordIndex(source, offsets, flags, size)

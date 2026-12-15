@@ -14,16 +14,19 @@
 - [x] CI unit/lint/debug APK и API26/35 smoke workflow.
 - [x] CI #5 exact SHA 54c7755: build, owner-signed APK, device API26/35 прошли.
 - [x] Gradle Wrapper 8.13: официальные SHA-256 JAR/дистрибутива, CI использует wrapper.
-- [ ] Проверить candidate dependency verification metadata из CI, зафиксировать проверенные контрольные суммы и повторить строгий CI.
+- [x] Зафиксировать candidate metadata из CI #6 (352 компонента / 623 артефакта SHA-256, metadata проверяется, без доверенных исключений); структурный аудит и сравнение Git blob выполнены.
+- [ ] Подтвердить strict CI; независимая проверка всех checksum по upstream не выполнена (TOFU baseline).
 - [x] Улучшить стартовый экран: сначала чтение, затем источник; доступная перемотка и настройка размера слова с preview.
 - [ ] Измерить Material 3 Compose vs Views (пока выбраны platform Views без новых runtime-зависимостей; фактического сравнительного бенчмарка нет).
 - [x] Extended grapheme ranges и самостоятельные emoji/symbol tokens, keycaps, сокращения с кавычками, инициалы, длинная цепочка дефисов; fixtures JVM/Android.
-- [ ] Проверить Unicode fixtures на API26/35; версия Unicode зависит от платформы, полного conformance suite пока нет.
-- [ ] Проверить компактный in-memory WordIndex на API26/35 с 1 млн слов: тест build/seek и запись heap snapshot/elapsed добавлены, результаты ожидаются; затем disk-backed streaming, требуется для 1.0.0.
+- [ ] CI #6 API26 выявил разделение ZWJ emoji/флагов; заменён regex на portable code-point scanner, сохранить неизменные проверки. Полный Unicode conformance suite пока отсутствует.
+- [ ] CI #6: процесс API26 упал в тесте 1 млн слов. Убран regex/Word allocation из построения индекса, добавлен crash log; повторить неизменный тест API26/35. Disk-backed streaming требуется для 1.0.0.
 - [x] Частное атомарное хранение последнего текста, checkpoint позиции по SHA-256, восстановление в паузе.
 - [x] Малый черновик до 32k UTF-16 при пересоздании Activity, single-flight импорт, skip/reopen onboarding, SeekBar.
-- [ ] Device flow test: восстановление позиции/черновика при recreate, отказ пустого источника, конкурирующий запрос, повторный запуск Activity; настоящий process death и SAF failure/cancel требуют отдельных сценариев.
-- [ ] Обновить README/QA на основании фактических результатов, закрыть 0.1.0.
+- [x] Device flow test (recreate, отказ пустого источника, competing request): прошёл API26 в CI #6.
+- [ ] Новые QA: SAF content-provider fixtures (отмена, неисправный UTF-8, недоступный URI, неподдерживаемый тип, валидный MD), разные PID после force-stop; результаты ожидаются.
+- [x] О программе, офлайн GPL и Kotlin notices; runtime dependency allowlist + inventory, проверка notices в signed APK.
+- [ ] Проверить реальный runtime inventory, полноту лицензий и APK, обновить README/QA по результатам, закрыть 0.1.0.
 
 - [x] Исправить поиск sdkmanager после CI #2 (exit 127), setup-android и явный SDK path.
 - [x] Подключить owner signing, SHA-256 сертификата и APK, exact-SHA signed artifact (проверено CI #5).

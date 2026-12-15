@@ -38,4 +38,10 @@
     <string name="font_size">Word size</string>
     <string name="font_value">Word size: %1$d sp</string>
     <string name="skip_intro">Skip</string>
+    <string name="unsupported_file">Only TXT and Markdown files are supported.</string>
+    <string name="about">About</string>
+    <string name="about_summary">Offline RSVP reader. Free software, GNU GPL v3. Author: dpsmpx. No telemetry or account.\nVersion: %1$s</string>
+    <string name="repo">Repository</string>
+    <string name="licenses">Licenses</string>
+    <string name="license_error">Unable to open the license notices.</string>
 </resources>

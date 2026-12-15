@@ -3,37 +3,102 @@ package com.dpsmpx.dpreader.text
 
 import com.dpsmpx.dpreader.model.SourceRange
 import com.dpsmpx.dpreader.model.Word
+import java.util.concurrent.CancellationException
 
 /**
- * Lazy Unicode lexical tokens with source offsets, internal hyphens/apostrophes,
- * and standalone symbol/emoji graphemes. Preserve adjacent terminal punctuation.
+ * Forward-only lexical scanner. The compact index consumes primitive spans,
+ * not temporary regex matches, Word objects or per-token substrings.
  */
 object Tokenizer {
-    private val lexical = Regex("""(?:[0-9#*]\uFE0F?\u20E3|(?=\p{So})\X|[\p{L}\p{N}][\p{L}\p{N}\p{M}]*+(?:['’\-‐‑][\p{L}\p{N}][\p{L}\p{N}\p{M}]*+|[.,](?=\p{N})\p{N}++)*+)""")
-    private val sentence = Regex("[.!?…][»”’\")\\]}]*$")
-    private val paragraph = Regex("\\r?\\n[\\p{Zs}\\t]*\\r?\\n")
     private val abbreviations = setOf("mr.", "mrs.", "ms.", "dr.", "prof.", "г.", "ул.", "рис.", "стр.", "им.", "см.", "т.", "д.", "п.")
-    private val terminal = ",.;:!?…»”’\")]}%"
-    private fun isAbbreviation(value: String): Boolean {
-        val normalized = value.trimEnd('»', '”', '’', '"', ')', ']', '}').lowercase(java.util.Locale.ROOT)
-        return normalized in abbreviations || (normalized.length == 2 && normalized[0].isLetter() && normalized[1] == '.')
+    private const val terminal = ",.;:!?…»”’\")]}%"
+    private const val closing = "»”’\")]}"
+    private fun number(cp: Int): Boolean = when (Character.getType(cp)) {
+        Character.DECIMAL_DIGIT_NUMBER.toInt(), Character.LETTER_NUMBER.toInt(),
+        Character.OTHER_NUMBER.toInt() -> true
+        else -> false
     }
-    fun words(source: String, markdown: Boolean = false): Sequence<Word> = sequence {
-        val text = if (markdown) MarkdownProse.mask(source) else source
-        val matches = lexical.findAll(text).iterator()
-        if (!matches.hasNext()) return@sequence
-        var current = matches.next()
-        while (true) {
-            val next = if (matches.hasNext()) matches.next() else null
-            var end = current.range.last + 1
-            val limit = next?.range?.first ?: text.length
-            while (end < limit && text[end] in terminal) end++
-            val value = text.substring(current.range.first, end)
-            val paragraphEnd = limit - end >= 2 && paragraph.toPattern().matcher(text).region(end, limit).find()
-            yield(Word(value, SourceRange(current.range.first, end),
-                sentence.containsMatchIn(value) && (next == null || !isAbbreviation(value)), paragraphEnd))
-            if (next == null) break
-            current = next
+    private fun lexical(cp: Int) = Character.isLetter(cp) || number(cp)
+    private fun joiner(c: Char) = c == '\'' || c == '’' || c == '-' || c == '‐' || c == '‑'
+    private fun interrupt(offset: Int) {
+        if ((offset and 4095) < 2 && Thread.currentThread().isInterrupted) throw CancellationException()
+    }
+
+    internal class Scanner(private val text: String) {
+        var start = 0
+            private set
+        var end = 0
+            private set
+        var flags = 0
+            private set
+        private var position = 0
+        private fun keycap(i: Int): Boolean {
+            if (i >= text.length || text[i] !in "0123456789#*") return false
+            var p = i + 1
+            if (p < text.length && text[p] == '\uFE0F') p++
+            return p < text.length && text[p] == '\u20E3'
         }
+        private fun begins(i: Int): Boolean {
+            val cp = text.codePointAt(i)
+            return lexical(cp) || Graphemes.symbol(cp) || keycap(i)
+        }
+        private fun letters(i: Int, marks: Boolean): Int {
+            var p = i
+            while (p < text.length) {
+                val cp = text.codePointAt(p)
+                if (!(if (marks) lexical(cp) || Graphemes.mark(cp) else number(cp))) break
+                interrupt(p)
+                p += Character.charCount(cp)
+            }
+            return p
+        }
+        fun next(): Boolean {
+            while (position < text.length && !begins(position)) {
+                interrupt(position)
+                position += Character.charCount(text.codePointAt(position))
+            }
+            if (position == text.length) return false
+            start = position
+            val cp = text.codePointAt(start)
+            end = if (keycap(start) || Graphemes.symbol(cp) && !lexical(cp)) Graphemes.end(text, start)
+            else {
+                var p = letters(start, true)
+                while (p + 1 < text.length) {
+                    interrupt(p)
+                    val after = text.codePointAt(p + 1)
+                    if (joiner(text[p]) && lexical(after)) p = letters(p + 1, true)
+                    else if ((text[p] == '.' || text[p] == ',') && number(after)) p = letters(p + 1, false)
+                    else break
+                }
+                p
+            }
+            while (end < text.length && text[end] in terminal) { interrupt(end); end++ }
+            position = end
+            var newline = false
+            var paragraph = false
+            while (position < text.length && !begins(position)) {
+                interrupt(position)
+                val c = text.codePointAt(position)
+                if (c == 10) {
+                    if (newline) paragraph = true
+                    newline = true
+                } else if (c != 13 && c != 9 && Character.getType(c) != Character.SPACE_SEPARATOR.toInt()) newline = false
+                position += Character.charCount(c)
+            }
+            var last = end
+            while (last > start && text[last - 1] in closing) last--
+            val punctuation = last > start && text[last - 1] in ".!?…"
+            val shortAbbreviation = punctuation && position < text.length && last - start <= 8 &&
+                (text.substring(start, last).lowercase(java.util.Locale.ROOT) in abbreviations ||
+                    (last - start == 2 && text[start].isLetter() && text[last - 1] == '.'))
+            flags = (if (punctuation && !shortAbbreviation) 1 else 0) or (if (paragraph) 2 else 0)
+            return true
+        }
+    }
+    internal fun scanner(source: String, markdown: Boolean) = Scanner(if (markdown) MarkdownProse.mask(source) else source)
+    fun words(source: String, markdown: Boolean = false): Sequence<Word> = sequence {
+        val scanner = scanner(source, markdown)
+        while (scanner.next()) yield(Word(source.substring(scanner.start, scanner.end),
+            SourceRange(scanner.start, scanner.end), scanner.flags and 1 != 0, scanner.flags and 2 != 0))
     }
 }
