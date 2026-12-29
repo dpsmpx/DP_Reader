@@ -7,6 +7,9 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.View
+import android.widget.CheckBox
+import android.widget.RadioButton
 import android.widget.Button
 import android.widget.EditText
 import android.widget.SeekBar
@@ -34,6 +37,101 @@ class ReaderSettingsTest {
         }
     }
 
+    private fun waitForWord(scenario: ActivityScenario<MainActivity>, word: String) {
+        val deadline = SystemClock.elapsedRealtime() + 30_000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            var ready = false
+            scenario.onActivity {
+                ready = it.findViewById<Button>(R.id.reader_load).isEnabled &&
+                    it.findViewById<TextView>(R.id.reader_word).text.toString() == word
+            }
+            if (ready) return
+            SystemClock.sleep(50)
+        }
+        fail("Timed out waiting for $word")
+    }
+
+    @Test fun modeSelectionPreviewAndRecreation() {
+        val prefs = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
+        val store = SessionStore(context)
+        val previous = prefs.all
+        val saved = store.read()
+        val key = store.write("alpha beta gamma delta", false)
+        prefs.edit().putBoolean("introduced", true).putString("cursor_key", key)
+            .putInt("cursor_index", 1).putInt("wpm", 300).remove("reading_mode")
+            .remove("pause_strength").remove("group_size").remove("context_preview").commit()
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                waitForWord(scenario, "beta")
+                scenario.onActivity {
+                    assertEquals(View.GONE, it.findViewById<TextView>(R.id.reader_context).visibility)
+                    it.findViewById<Button>(R.id.reader_mode).performClick()
+                    val dialog = it.settingsDialog!!
+                    assertTrue(dialog.findViewById<RadioButton>(R.id.mode_adaptive).isChecked)
+                    dialog.findViewById<SeekBar>(R.id.mode_strength).progress = 75
+                    dialog.findViewById<RadioButton>(R.id.mode_chunk).performClick()
+                    assertEquals(View.GONE, dialog.findViewById<SeekBar>(R.id.mode_strength).visibility)
+                    val group = dialog.findViewById<SeekBar>(R.id.mode_group_size)
+                    assertEquals(View.VISIBLE, group.visibility)
+                    group.progress = 0
+                    dialog.findViewById<CheckBox>(R.id.mode_context).performClick()
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                }
+                waitForWord(scenario, "beta gamma")
+                scenario.onActivity {
+                    val preview = it.findViewById<TextView>(R.id.reader_context)
+                    assertEquals("alpha [beta gamma] delta", preview.text.toString())
+                    val play = it.findViewById<Button>(R.id.reader_play)
+                    val word = it.findViewById<TextView>(R.id.reader_word)
+                    play.performClick()
+                    assertTrue(word.keepScreenOn)
+                    assertEquals(View.GONE, preview.visibility)
+                    play.performClick()
+                    assertFalse(word.keepScreenOn)
+                    assertEquals(View.VISIBLE, preview.visibility)
+                    assertEquals(1, prefs.getInt("cursor_index", -1))
+                }
+                scenario.recreate()
+                waitForWord(scenario, "beta gamma")
+                scenario.onActivity {
+                    assertEquals(125, prefs.getInt("pause_strength", -1))
+                    assertEquals("alpha [beta gamma] delta", it.findViewById<TextView>(R.id.reader_context).text.toString())
+                    it.findViewById<Button>(R.id.reader_mode).performClick()
+                    val dialog = it.settingsDialog!!
+                    dialog.findViewById<RadioButton>(R.id.mode_classic).performClick()
+                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+                }
+                scenario.onActivity {
+                    assertEquals("beta gamma", it.findViewById<TextView>(R.id.reader_word).text.toString())
+                    it.findViewById<Button>(R.id.reader_mode).performClick()
+                    val dialog = it.settingsDialog!!
+                    dialog.findViewById<RadioButton>(R.id.mode_classic).performClick()
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                }
+                waitForWord(scenario, "beta")
+                assertEquals(1, prefs.getInt("cursor_index", -1))
+                scenario.onActivity { it.findViewById<Button>(R.id.reader_play).performClick() }
+                waitForWord(scenario, "delta")
+                val deadline = SystemClock.elapsedRealtime() + 10_000
+                var finished = false
+                while (!finished && SystemClock.elapsedRealtime() < deadline) {
+                    scenario.onActivity {
+                        finished = !it.findViewById<TextView>(R.id.reader_word).keepScreenOn &&
+                            it.findViewById<Button>(R.id.reader_play).text.toString() == it.getString(R.string.play)
+                    }
+                    if (!finished) SystemClock.sleep(50)
+                }
+                assertTrue("Playback did not finish", finished)
+                scenario.onActivity {
+                    assertNotEquals(it.getString(R.string.no_speed),
+                        it.findViewById<TextView>(R.id.reader_measured).text.toString())
+                }
+            }
+        } finally {
+            restore(saved, previous)
+        }
+    }
+
     @Test fun accessibleSeekSpeedValidationAndAppearanceSurviveRecreation() {
         val prefs = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
         val store = SessionStore(context)
@@ -44,20 +142,7 @@ class ReaderSettingsTest {
             .putInt("cursor_index", 0).putInt("wpm", 150).putInt("step", 5).putInt("font_size", 34).commit()
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                fun waitForWord(word: String) {
-                    val deadline = SystemClock.elapsedRealtime() + 30_000
-                    while (SystemClock.elapsedRealtime() < deadline) {
-                        var ready = false
-                        scenario.onActivity {
-                            ready = it.findViewById<Button>(R.id.reader_load).isEnabled &&
-                                it.findViewById<TextView>(R.id.reader_word).text.toString() == word
-                        }
-                        if (ready) return
-                        SystemClock.sleep(50)
-                    }
-                    fail("Timed out waiting for $word")
-                }
-                waitForWord("alpha")
+                waitForWord(scenario, "alpha")
                 scenario.onActivity {
                     val bar = it.findViewById<SeekBar>(R.id.reader_position)
                     val args = Bundle().apply {
@@ -94,7 +179,7 @@ class ReaderSettingsTest {
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
                 }
                 scenario.recreate()
-                waitForWord("gamma")
+                waitForWord(scenario, "gamma")
                 scenario.onActivity {
                     assertEquals(44, prefs.getInt("font_size", -1))
                     assertEquals(320, prefs.getInt("wpm", -1))
@@ -104,18 +189,24 @@ class ReaderSettingsTest {
                 }
             }
         } finally {
-            if (saved != null) store.write(saved.text, saved.markdown)
-            else android.util.AtomicFile(java.io.File(context.filesDir, "last-reader-v1")).delete()
-            val edit = prefs.edit()
-            for (name in listOf("introduced", "cursor_key", "cursor_index", "wpm", "step", "font_size")) {
-                when (val value = previous[name]) {
-                    is Int -> edit.putInt(name, value)
-                    is String -> edit.putString(name, value)
-                    is Boolean -> edit.putBoolean(name, value)
-                    null -> edit.remove(name)
-                }
-            }
-            edit.commit()
+            restore(saved, previous)
         }
+    }
+
+    private fun restore(saved: SessionStore.Document?, previous: Map<String, *>) {
+        if (saved != null) SessionStore(context).write(saved.text, saved.markdown)
+        else android.util.AtomicFile(java.io.File(context.filesDir, "last-reader-v1")).delete()
+        val edit = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE).edit()
+        val keys = listOf("introduced", "cursor_key", "cursor_index", "wpm", "step", "font_size",
+            "reading_mode", "pause_strength", "group_size", "context_preview")
+        for (name in keys) {
+            when (val value = previous[name]) {
+                is Int -> edit.putInt(name, value)
+                is String -> edit.putString(name, value)
+                is Boolean -> edit.putBoolean(name, value)
+                null -> edit.remove(name)
+            }
+        }
+        edit.commit()
     }
 }

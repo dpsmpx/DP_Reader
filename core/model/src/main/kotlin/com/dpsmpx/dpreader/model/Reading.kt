@@ -9,7 +9,14 @@ data class Word(val text: String, val source: SourceRange, val sentenceEnd: Bool
     init { require(text.isNotBlank()) }
 }
 data class ReadingCursor(val wordIndex: Int) { init { require(wordIndex >= 0) } }
-data class ReadingFrame(val word: Word, val cursor: ReadingCursor, val durationNanos: Long)
+/** The cursor and word always identify the first source word, including in a group. */
+data class ReadingFrame(
+    val word: Word,
+    val cursor: ReadingCursor,
+    val durationNanos: Long,
+    val wordCount: Int = 1,
+    val displayText: String = word.text
+)
 
 object ReadingSpeed {
     const val MIN = 30

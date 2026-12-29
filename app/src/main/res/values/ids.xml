@@ -17,4 +17,13 @@
     <item type="id" name="reader_rate" />
     <item type="id" name="reader_increment" />
     <item type="id" name="reader_font_slider" />
+    <item type="id" name="reader_mode" />
+    <item type="id" name="reader_context" />
+    <item type="id" name="reader_measured" />
+    <item type="id" name="mode_classic" />
+    <item type="id" name="mode_adaptive" />
+    <item type="id" name="mode_chunk" />
+    <item type="id" name="mode_strength" />
+    <item type="id" name="mode_group_size" />
+    <item type="id" name="mode_context" />
 </resources>

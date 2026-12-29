@@ -4,7 +4,11 @@ package com.dpsmpx.dpreader.rsvp
 import com.dpsmpx.dpreader.model.*
 
 /** Single-thread confined. Clock supplied by caller; no sleeps, threads or Android references. */
-class Playback(private val words: List<Word>, initialWpm: Int = ReadingSpeed.DEFAULT) {
+class Playback(
+    private val words: List<Word>,
+    initialWpm: Int = ReadingSpeed.DEFAULT,
+    presentation: Presentation = Presentation()
+) {
     enum class State { PAUSED, PLAYING, FINISHED }
     var state = if (words.isEmpty()) State.FINISHED else State.PAUSED
         private set
@@ -12,43 +16,89 @@ class Playback(private val words: List<Word>, initialWpm: Int = ReadingSpeed.DEF
         private set
     var wpm = ReadingSpeed.clamp(initialWpm)
         private set
-    private var deadline = 0L
-    private var remaining = ReadingSpeed.durationNanos(wpm)
+    var presentation = presentation
+        private set
+    var frame = presentation.frame(words, index, wpm)
+        private set
     val size get() = words.size
-    val frame: ReadingFrame? get() = words.getOrNull(index)?.let {
-        ReadingFrame(it, ReadingCursor(index), ReadingSpeed.durationNanos(wpm))
-    }
+    private var deadline = 0L
+    private var remaining = frame?.durationNanos ?: 0L
+    private var startedAt = 0L
+    private var frameElapsed = 0L
+    private var completedNanos = 0L
+    private var completedWords = 0
+
+    /** Average over completed frames in the current uninterrupted range. Excludes paused time. */
+    val measuredWpm: Int? get() = if (completedNanos == 0L) null else
+        (completedWords * 60_000_000_000.0 / completedNanos + 0.5).toInt()
+
     fun play(now: Long) {
         if (state != State.PAUSED) return
         state = State.PLAYING
+        startedAt = now
         deadline = now + remaining
     }
+
     fun pause(now: Long) {
         if (state != State.PLAYING) return
-        remaining = (deadline - now).coerceIn(0L, ReadingSpeed.durationNanos(wpm))
+        frameElapsed += (now - startedAt).coerceAtLeast(0)
+        remaining = (deadline - now).coerceIn(0L, frame!!.durationNanos)
         state = State.PAUSED
     }
+
     fun nextDelay(now: Long): Long? =
         if (state == State.PLAYING) (deadline - now).coerceAtLeast(0L) else null
-    /** Advance at most one word. A late callback never skips unread words. */
+
+    /** A late callback completes exactly one frame. No frame is skipped to catch up. */
     fun tick(now: Long): Boolean {
         if (state != State.PLAYING || now < deadline) return false
-        if (index + 1 >= words.size) {
+        val count = frame!!.wordCount
+        completedWords += count
+        completedNanos += frameElapsed + (now - startedAt).coerceAtLeast(0)
+        if (index + count >= size) {
             state = State.FINISHED
-            return true
+        } else {
+            startFrame(index + count, now)
         }
-        index++
-        remaining = ReadingSpeed.durationNanos(wpm)
-        deadline = now + remaining
         return true
     }
-    fun seek(target: Int, now: Long) {
-        if (words.isEmpty()) return
-        index = target.coerceIn(0, words.lastIndex)
-        if (state == State.FINISHED) state = State.PAUSED
-        remaining = ReadingSpeed.durationNanos(wpm)
+
+    private fun startFrame(target: Int, now: Long) {
+        index = target
+        frame = presentation.frame(words, index, wpm)
+        remaining = frame!!.durationNanos
+        frameElapsed = 0L
+        startedAt = now
         deadline = now + remaining
     }
+
+    fun seek(target: Int, now: Long) {
+        if (words.isEmpty()) return
+        if (state == State.FINISHED) state = State.PAUSED
+        completedWords = 0
+        completedNanos = 0L
+        startFrame(target.coerceIn(0, words.lastIndex), now)
+    }
+
+    /** Re-present the current source position with a fresh interval and measurement. */
+    fun present(value: Presentation, now: Long) {
+        if (presentation == value) return
+        presentation = value
+        seek(index, now)
+    }
+
+    /** A bounded preview of the accepted text, never the editable draft. */
+    fun context(): String {
+        val current = frame ?: return ""
+        val after = index + current.wordCount
+        fun preview(i: Int) = words[i].text.let { if (it.length <= 48) it else "…" }
+        return buildList {
+            for (i in maxOf(0, index - 3) until index) add(preview(i))
+            add("[" + current.displayText.let { if (it.length <= 48) it else "…" } + "]")
+            for (i in after until minOf(words.size, after + 3)) add(preview(i))
+        }.joinToString(" ")
+    }
+
     enum class Boundary { SENTENCE, PARAGRAPH }
     /** Previous/next unit start; at end, stop at the last available word. */
     fun seekBoundary(boundary: Boundary, forward: Boolean, now: Long) {
@@ -74,10 +124,13 @@ class Playback(private val words: List<Word>, initialWpm: Int = ReadingSpeed.DEF
         seek(target, now)
     }
     fun speed(value: Int, now: Long) {
-        val before = ReadingSpeed.durationNanos(wpm)
+        val rate = ReadingSpeed.clamp(value)
+        if (rate == wpm) return
+        wpm = rate
+        val before = frame?.durationNanos ?: return
         val left = if (state == State.PLAYING) (deadline - now).coerceIn(0L, before) else remaining
-        wpm = ReadingSpeed.clamp(value)
-        remaining = (left.toDouble() / before * ReadingSpeed.durationNanos(wpm)).toLong()
+        frame = presentation.frame(words, index, wpm)
+        remaining = (left.toDouble() / before * frame!!.durationNanos).toLong()
         if (state == State.PLAYING) deadline = now + remaining
     }
 }

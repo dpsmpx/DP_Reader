@@ -28,6 +28,10 @@ class MainActivity : Activity() {
     private var loading = false
     private var pending: Future<*>? = null
     private var step = ReadingSpeed.DEFAULT_STEP
+    private lateinit var modes: ModeSettings
+    private lateinit var modeButton: Button
+    private lateinit var measured: TextView
+    private lateinit var previewContext: TextView
     private lateinit var slower: Button
     private lateinit var faster: Button
     private var sessionPlayer: Playback? = null
@@ -63,8 +67,10 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private val tick = Runnable {
         if (resumed) {
-            if (player?.tick(now()) == true) checkpoint(false)
-            render()
+            if (player?.tick(now()) == true) {
+                checkpoint(false)
+                if (player?.state == Playback.State.PLAYING) renderFrame() else render()
+            }
             schedule()
         }
     }
@@ -74,6 +80,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         sessions = SessionStore(this)
         val prefs = getPreferences(MODE_PRIVATE)
+        modes = ModeSettings.read(prefs)
         wpm = ReadingSpeed.clamp(prefs.getInt("wpm", ReadingSpeed.DEFAULT))
         step = prefs.getInt("step", ReadingSpeed.DEFAULT_STEP).coerceIn(1, 200)
         fontSize = prefs.getInt("font_size", 34).coerceIn(18, 60)
@@ -109,6 +116,8 @@ class MainActivity : Activity() {
             setPadding(dp(8), dp(12), dp(8), dp(12))
         }
         root.addView(word, LinearLayout.LayoutParams(-1, -2))
+        previewContext = label(R.string.ready).apply { id = R.id.reader_context; gravity = Gravity.CENTER }
+        root.addView(previewContext)
         progress = label(R.string.ready).apply { id = R.id.reader_progress; gravity = Gravity.CENTER }; root.addView(progress)
         position = SeekBar(this).apply {
             id = R.id.reader_position
@@ -133,7 +142,11 @@ class MainActivity : Activity() {
         root.addView(row(previous, play, next))
         root.addView(row(button(R.string.previous_sentence) { boundary(Playback.Boundary.SENTENCE, false) }, button(R.string.next_sentence) { boundary(Playback.Boundary.SENTENCE, true) }))
         root.addView(row(button(R.string.previous_paragraph) { boundary(Playback.Boundary.PARAGRAPH, false) }, button(R.string.next_paragraph) { boundary(Playback.Boundary.PARAGRAPH, true) }))
-        speed = label(R.string.ready); speed.gravity = Gravity.CENTER; root.addView(speed)
+        modeButton = button(R.string.mode_settings) { modeSettings() }.apply { id = R.id.reader_mode }
+        root.addView(modeButton)
+        speed = label(R.string.ready).apply { gravity = Gravity.CENTER }
+        measured = label(R.string.no_speed).apply { id = R.id.reader_measured; gravity = Gravity.CENTER }
+        root.addView(row(speed, measured))
         slower = button(R.string.slower) { changeSpeed(-step) }.apply { id = R.id.reader_slower }
         faster = button(R.string.faster) { changeSpeed(step) }.apply { id = R.id.reader_faster }
         root.addView(row(slower, faster))
@@ -173,7 +186,7 @@ class MainActivity : Activity() {
             .setPositiveButton(R.string.start_demo) { _, _ ->
                 seen()
                 // Keep the accepted document, checkpoint and editor untouched.
-                demoPlayer = Playback(WordIndex.build(getString(R.string.demo)), wpm)
+                demoPlayer = Playback(WordIndex.build(getString(R.string.demo)), wpm, modes.presentation)
                 render()
                 scroll.scrollTo(0, 0)
             }
@@ -255,7 +268,7 @@ class MainActivity : Activity() {
                         restoredDraft = null
                     }
                     documentKey = key
-                    sessionPlayer = Playback(tokens, wpm)
+                    sessionPlayer = Playback(tokens, wpm, modes.presentation)
                     val prefs = getPreferences(MODE_PRIVATE)
                     if (restore && prefs.getString("cursor_key", null) == key) {
                         player?.seek(prefs.getInt("cursor_index", 0), now())
@@ -286,6 +299,7 @@ class MainActivity : Activity() {
         if (p.state == Playback.State.PLAYING) pause()
         else {
             if (p.state == Playback.State.FINISHED) p.seek(0, now())
+            scroll.scrollTo(0, 0)
             p.play(now()); render(); schedule()
         }
     }
@@ -317,6 +331,18 @@ class MainActivity : Activity() {
         settingsDialog = dialog
         dialog.setOnDismissListener { if (settingsDialog === dialog) settingsDialog = null }
         dialog.show()
+    }
+    private fun modeSettings() {
+        pause()
+        showSettings(modes.dialog(this) { selected ->
+            modes = selected
+            modes.save(getPreferences(MODE_PRIVATE))
+            val time = now()
+            sessionPlayer?.present(selected.presentation, time)
+            demoPlayer?.present(selected.presentation, time)
+            render()
+            scroll.scrollTo(0, 0)
+        })
     }
     private fun speedSettings() {
         pause()
@@ -400,18 +426,37 @@ class MainActivity : Activity() {
         checkpoint(true)
         if (::play.isInitialized) render()
     }
-    private fun render() {
+    private fun renderFrame() {
         val p = player
-        word.text = p?.frame?.word?.text.orEmpty()
-        progress.text = getString(R.string.progress, if (p == null || p.size == 0) 0 else p.index + 1, p?.size ?: 0)
-        speed.text = getString(R.string.speed, wpm)
-        slower.text = getString(R.string.speed_down, step)
-        faster.text = getString(R.string.speed_up, step)
-        play.setText(if (p?.state == Playback.State.PLAYING) R.string.pause else R.string.play)
+        val frame = p?.frame
+        word.text = frame?.displayText.orEmpty()
+        progress.text = when {
+            frame == null -> getString(R.string.progress, 0, 0)
+            frame.wordCount > 1 -> getString(R.string.group_progress, p.index + 1, p.index + frame.wordCount, p.size)
+            else -> getString(R.string.progress, p.index + 1, p.size)
+        }
+        measured.text = p?.measuredWpm?.let { getString(R.string.measured_speed, it) }
+            ?: getString(R.string.no_speed)
         if (!dragging) {
             position.max = ((p?.size ?: 0) - 1).coerceAtLeast(0)
             position.progress = p?.index ?: 0
         }
+        previous.isEnabled = !loading && p != null && p.index > 0
+        next.isEnabled = !loading && p != null && p.index + 1 < p.size
+    }
+
+    private fun render() {
+        val p = player
+        renderFrame()
+        val showContext = modes.preview && !loading && p != null && p.state != Playback.State.PLAYING
+        previewContext.visibility = if (showContext) View.VISIBLE else View.GONE
+        previewContext.text = if (showContext) p?.context() else null
+        modeButton.text = getString(R.string.mode_label, getString(modes.title))
+        speed.text = getString(R.string.base_speed, wpm)
+        slower.text = getString(R.string.speed_down, step)
+        faster.text = getString(R.string.speed_up, step)
+        word.keepScreenOn = resumed && p?.state == Playback.State.PLAYING
+        play.setText(if (p?.state == Playback.State.PLAYING) R.string.pause else R.string.play)
         position.isEnabled = !loading && (p?.size ?: 0) > 1
         val editing = !loading && demoPlayer == null
         exitDemo.visibility = if (demoPlayer != null) View.VISIBLE else View.GONE
@@ -424,8 +469,6 @@ class MainActivity : Activity() {
         slower.isEnabled = wpm > ReadingSpeed.MIN
         faster.isEnabled = wpm < ReadingSpeed.MAX
         play.isEnabled = !loading && p != null && p.size > 0
-        previous.isEnabled = !loading && p != null && p.index > 0
-        next.isEnabled = !loading && p != null && p.index + 1 < p.size
     }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

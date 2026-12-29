@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">DP Reader</string>
-    <string name="intro_title">Читайте по одному слову</string>
-    <string name="intro_body">RSVP показывает слова в фиксированной области. Начинайте с комфортного темпа, делайте паузы и проверяйте, что запомнили. Высокая скорость не гарантирует понимания.</string>
+    <string name="intro_title">Читайте в своём темпе</string>
+    <string name="intro_body">RSVP показывает по одному слову или небольшой группе. Выберите паузы и размер группы в разделе «Режим». Начинайте с комфортного темпа, делайте паузы и проверяйте, что запомнили. Высокая скорость не гарантирует понимания.</string>
     <string name="start_demo">Попробовать</string>
     <string name="exit_demo">Завершить демо</string>
     <string name="demo">Начните с комфортного темпа. Прочитайте каждое слово, затем вспомните смысл предложения.</string>
@@ -45,4 +45,19 @@
     <string name="repo">Репозиторий</string>
     <string name="licenses">Лицензии</string>
     <string name="license_error">Не удалось открыть тексты лицензий.</string>
+    <string name="mode_settings">Режим чтения</string>
+    <string name="mode_label">Режим · %1$s</string>
+    <string name="mode_classic">Классический</string>
+    <string name="mode_adaptive">Адаптивный</string>
+    <string name="mode_chunk">Группы слов</string>
+    <string name="classic_description">Все слова остаются на экране одинаковое время.</string>
+    <string name="adaptive_description">Длинные слова и знаки препинания задерживаются на экране. Чем дольше паузы, тем ниже средняя скорость.</string>
+    <string name="chunk_description">Слова объединяются до знака препинания или конца абзаца. Каждое слово добавляет один интервал.</string>
+    <string name="mode_strength">Длительность добавочных пауз · %1$d%%</string>
+    <string name="mode_group_size">Слов в группе до %1$d</string>
+    <string name="mode_context">Показывать соседние слова на паузе</string>
+    <string name="group_progress">%1$d–%2$d / %3$d</string>
+    <string name="base_speed">Базовая скорость · %1$d слов/мин</string>
+    <string name="measured_speed">В среднем · %1$d слов/мин</string>
+    <string name="no_speed">В среднем · —</string>
 </resources>
