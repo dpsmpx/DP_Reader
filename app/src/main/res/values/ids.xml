@@ -12,4 +12,9 @@
     <item type="id" name="reader_previous" />
     <item type="id" name="reader_faster" />
     <item type="id" name="reader_slower" />
+    <item type="id" name="reader_speed_settings" />
+    <item type="id" name="reader_appearance" />
+    <item type="id" name="reader_rate" />
+    <item type="id" name="reader_increment" />
+    <item type="id" name="reader_font_slider" />
 </resources>

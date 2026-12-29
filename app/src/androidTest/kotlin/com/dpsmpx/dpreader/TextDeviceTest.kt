@@ -20,6 +20,17 @@ class TextDeviceTest {
         val index = WordIndex.build(samples.joinToString(" "))
         assertEquals(samples, index.map { it.text })
     }
+    @Test fun mixedScriptAbbreviationsAndParagraphs() {
+        val words = WordIndex.build("Dr. Smith visited г. Сочи.\n\nЕ\u0301сли да, читайте!")
+        assertEquals(listOf("Dr.", "Smith", "visited", "г.", "Сочи.", "Е\u0301сли", "да,", "читайте!"),
+            words.map { it.text })
+        assertFalse(words[0].sentenceEnd)
+        assertFalse(words[3].sentenceEnd)
+        assertTrue(words[4].sentenceEnd)
+        assertTrue(words[4].paragraphEnd)
+        assertTrue(words.last().sentenceEnd)
+    }
+
     @Test fun buildAndSeekMillionWords() {
         val runtime = Runtime.getRuntime()
         val start = SystemClock.elapsedRealtime()

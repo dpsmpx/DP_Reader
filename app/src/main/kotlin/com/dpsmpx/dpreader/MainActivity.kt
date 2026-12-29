@@ -42,6 +42,8 @@ class MainActivity : Activity() {
     private var dragging = false
     internal var introDialog: AlertDialog? = null
         private set
+    internal var settingsDialog: AlertDialog? = null
+        private set
     private var restoredDraft: String? = null
     private var restoredMarkdown = false
     private lateinit var loadButton: Button
@@ -135,7 +137,10 @@ class MainActivity : Activity() {
         slower = button(R.string.slower) { changeSpeed(-step) }.apply { id = R.id.reader_slower }
         faster = button(R.string.faster) { changeSpeed(step) }.apply { id = R.id.reader_faster }
         root.addView(row(slower, faster))
-        root.addView(row(button(R.string.speed_settings) { speedSettings() }, button(R.string.appearance) { appearanceSettings() }))
+        root.addView(row(
+            button(R.string.speed_settings) { speedSettings() }.apply { id = R.id.reader_speed_settings },
+            button(R.string.appearance) { appearanceSettings() }.apply { id = R.id.reader_appearance }
+        ))
         root.addView(label(R.string.source_title, 20f).apply {
             setPadding(0, dp(18), 0, 0)
             if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
@@ -307,6 +312,12 @@ class MainActivity : Activity() {
         getPreferences(MODE_PRIVATE).edit().putInt("wpm", wpm).apply()
         render(); schedule()
     }
+    private fun showSettings(dialog: AlertDialog) {
+        settingsDialog?.dismiss()
+        settingsDialog = dialog
+        dialog.setOnDismissListener { if (settingsDialog === dialog) settingsDialog = null }
+        dialog.show()
+    }
     private fun speedSettings() {
         pause()
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), 0, dp(20), 0) }
@@ -317,9 +328,10 @@ class MainActivity : Activity() {
             panel.addView(TextView(this@MainActivity).apply { setText(label) })
             panel.addView(this)
         }
-        val rate = field(R.string.speed_value, wpm)
-        val increment = field(R.string.speed_step, step)
-        val dialog = AlertDialog.Builder(this).setTitle(R.string.speed_settings).setView(panel)
+        val rate = field(R.string.speed_value, wpm).apply { id = R.id.reader_rate }
+        val increment = field(R.string.speed_step, step).apply { id = R.id.reader_increment }
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.speed_settings)
+            .setView(ScrollView(this).apply { addView(panel) })
             .setNegativeButton(android.R.string.cancel, null).setPositiveButton(android.R.string.ok, null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -333,7 +345,7 @@ class MainActivity : Activity() {
                 dialog.dismiss()
             }
         }
-        dialog.show()
+        showSettings(dialog)
     }
     private fun appearanceSettings() {
         pause()
@@ -344,6 +356,7 @@ class MainActivity : Activity() {
         val sizeLabel = TextView(this).apply { text = getString(R.string.font_value, fontSize) }
         var chosen = fontSize
         val slider = SeekBar(this).apply {
+            id = R.id.reader_font_slider
             max = 42; progress = fontSize - 18; contentDescription = getString(R.string.font_size)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onStartTrackingTouch(bar: SeekBar) {}
@@ -356,13 +369,15 @@ class MainActivity : Activity() {
             })
         }
         panel.addView(preview); panel.addView(sizeLabel); panel.addView(slider)
-        AlertDialog.Builder(this).setTitle(R.string.appearance).setView(panel)
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.appearance)
+            .setView(ScrollView(this).apply { addView(panel) })
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 fontSize = chosen
                 word.textSize = fontSize.toFloat()
                 getPreferences(MODE_PRIVATE).edit().putInt("font_size", fontSize).apply()
-            }.show()
+            }.create()
+        showSettings(dialog)
     }
     private fun schedule() {
         handler.removeCallbacks(tick)
@@ -423,6 +438,7 @@ class MainActivity : Activity() {
     override fun onResume() { super.onResume(); resumed = true; maybeIntroduction() }
     override fun onPause() { resumed = false; pause(); super.onPause() }
     override fun onDestroy() {
+        settingsDialog?.dismiss()
         introDialog?.dismiss()
         generation++
         pending?.cancel(true)
