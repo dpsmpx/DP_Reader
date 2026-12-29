@@ -30,14 +30,18 @@ class MainActivity : Activity() {
     private var step = ReadingSpeed.DEFAULT_STEP
     private lateinit var slower: Button
     private lateinit var faster: Button
-    private var player: Playback? = null
+    private var sessionPlayer: Playback? = null
+    private var demoPlayer: Playback? = null
+    private val player get() = demoPlayer ?: sessionPlayer
+    private lateinit var exitDemo: Button
     private lateinit var sessions: SessionStore
     private var documentKey: String? = null
     private var lastCheckpoint = 0L
     private var largeDocument = false
     private var fontSize = 34
     private var dragging = false
-    private var introShowing = false
+    internal var introDialog: AlertDialog? = null
+        private set
     private var restoredDraft: String? = null
     private var restoredMarkdown = false
     private lateinit var loadButton: Button
@@ -45,6 +49,7 @@ class MainActivity : Activity() {
     private lateinit var helpButton: Button
     private lateinit var position: SeekBar
     private var wpm = ReadingSpeed.DEFAULT
+    private lateinit var scroll: ScrollView
     private lateinit var source: EditText
     private lateinit var markdown: CheckBox
     private lateinit var word: TextView
@@ -73,7 +78,7 @@ class MainActivity : Activity() {
         restoredDraft = savedInstanceState?.getString("draft")
         restoredMarkdown = savedInstanceState?.getBoolean("draft_md") ?: false
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12)) }
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
+        scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
         scroll.setOnApplyWindowInsetsListener { v, insets ->
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -94,6 +99,8 @@ class MainActivity : Activity() {
         root.addView(label(R.string.app_name, 26f).apply { if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true })
         status = label(R.string.ready).apply { id = R.id.reader_status; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         root.addView(status)
+        exitDemo = button(R.string.exit_demo) { leaveDemo() }.apply { id = R.id.reader_exit_demo }
+        root.addView(exitDemo)
         word = TextView(this).apply {
             id = R.id.reader_word
             gravity = Gravity.CENTER; textSize = fontSize.toFloat(); minHeight = dp(112)
@@ -119,14 +126,14 @@ class MainActivity : Activity() {
         }
         root.addView(position)
         play = button(R.string.play) { toggle() }.apply { id = R.id.reader_play }
-        previous = button(R.string.previous) { seek(-1) }
+        previous = button(R.string.previous) { seek(-1) }.apply { id = R.id.reader_previous }
         next = button(R.string.next) { seek(1) }.apply { id = R.id.reader_next }
         root.addView(row(previous, play, next))
         root.addView(row(button(R.string.previous_sentence) { boundary(Playback.Boundary.SENTENCE, false) }, button(R.string.next_sentence) { boundary(Playback.Boundary.SENTENCE, true) }))
         root.addView(row(button(R.string.previous_paragraph) { boundary(Playback.Boundary.PARAGRAPH, false) }, button(R.string.next_paragraph) { boundary(Playback.Boundary.PARAGRAPH, true) }))
         speed = label(R.string.ready); speed.gravity = Gravity.CENTER; root.addView(speed)
-        slower = button(R.string.slower) { changeSpeed(-step) }
-        faster = button(R.string.faster) { changeSpeed(step) }
+        slower = button(R.string.slower) { changeSpeed(-step) }.apply { id = R.id.reader_slower }
+        faster = button(R.string.faster) { changeSpeed(step) }.apply { id = R.id.reader_faster }
         root.addView(row(slower, faster))
         root.addView(row(button(R.string.speed_settings) { speedSettings() }, button(R.string.appearance) { appearanceSettings() }))
         root.addView(label(R.string.source_title, 20f).apply {
@@ -144,7 +151,7 @@ class MainActivity : Activity() {
         loadButton = button(R.string.load_text) { loadEditor() }.apply { id = R.id.reader_load }
         openButton = button(R.string.open_file) { openFile() }
         root.addView(row(loadButton, openButton))
-        helpButton = button(R.string.help) { introduction() }
+        helpButton = button(R.string.help) { introduction() }.apply { id = R.id.reader_help }
         root.addView(row(helpButton, button(R.string.about) { pause(); AboutDialog.show(this) }))
         render()
         restoreSession()
@@ -154,18 +161,24 @@ class MainActivity : Activity() {
         if (resumed && !loading && !getPreferences(MODE_PRIVATE).getBoolean("introduced", false)) introduction()
     }
     private fun introduction() {
-        if (loading || introShowing) return
-        introShowing = true
+        if (loading || introDialog != null || demoPlayer != null) return
         pause()
         fun seen() { getPreferences(MODE_PRIVATE).edit().putBoolean("introduced", true).apply() }
-        AlertDialog.Builder(this).setTitle(R.string.intro_title).setMessage(R.string.intro_body)
+        introDialog = AlertDialog.Builder(this).setTitle(R.string.intro_title).setMessage(R.string.intro_body)
             .setPositiveButton(R.string.start_demo) { _, _ ->
                 seen()
-                val demo = getString(R.string.demo)
-                loadAsync { Triple(demo, false, true) }
+                // Keep the accepted document, checkpoint and editor untouched.
+                demoPlayer = Playback(WordIndex.build(getString(R.string.demo)), wpm)
+                render()
+                scroll.scrollTo(0, 0)
             }
             .setNegativeButton(R.string.skip_intro) { _, _ -> seen() }
-            .setOnCancelListener { seen() }.setOnDismissListener { introShowing = false }.show()
+            .setOnCancelListener { seen() }.setOnDismissListener { introDialog = null }.show()
+    }
+    private fun leaveDemo() {
+        pause()
+        demoPlayer = null
+        render()
     }
     private fun openFile() {
         pause()
@@ -205,7 +218,7 @@ class MainActivity : Activity() {
         }
     }
     private fun loadAsync(restore: Boolean = false, input: () -> Triple<String, Boolean, Boolean>) {
-        if (loading) return
+        if (loading || demoPlayer != null) return
         pause()
         val request = ++generation
         loading = true
@@ -237,7 +250,7 @@ class MainActivity : Activity() {
                         restoredDraft = null
                     }
                     documentKey = key
-                    player = Playback(tokens, wpm)
+                    sessionPlayer = Playback(tokens, wpm)
                     val prefs = getPreferences(MODE_PRIVATE)
                     if (restore && prefs.getString("cursor_key", null) == key) {
                         player?.seek(prefs.getInt("cursor_index", 0), now())
@@ -245,6 +258,12 @@ class MainActivity : Activity() {
                     checkpoint(true)
                     status.setText(if (largeDocument) R.string.large_loaded else R.string.ready)
                     render()
+                    if (!restore) {
+                        source.clearFocus()
+                        getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                            ?.hideSoftInputFromWindow(source.windowToken, 0)
+                        scroll.scrollTo(0, 0)
+                    }
                 }.onFailure {
                     if (restore) {
                         restoredDraft?.let { source.setText(it); markdown.isChecked = restoredMarkdown }
@@ -282,7 +301,9 @@ class MainActivity : Activity() {
     private fun changeSpeed(delta: Int) = setSpeed(wpm + delta)
     private fun setSpeed(value: Int) {
         wpm = ReadingSpeed.clamp(value)
-        player?.speed(wpm, now())
+        val time = now()
+        sessionPlayer?.speed(wpm, time)
+        demoPlayer?.speed(wpm, time)
         getPreferences(MODE_PRIVATE).edit().putInt("wpm", wpm).apply()
         render(); schedule()
     }
@@ -292,7 +313,7 @@ class MainActivity : Activity() {
         fun field(label: Int, initial: Int) = EditText(this).apply {
             hint = getString(label)
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            setText(initial.toString())
+            setText(String.format(java.util.Locale.getDefault(), "%d", initial))
             panel.addView(TextView(this@MainActivity).apply { setText(label) })
             panel.addView(this)
         }
@@ -350,7 +371,8 @@ class MainActivity : Activity() {
         handler.postDelayed(tick, ((delay + 999_999) / 1_000_000).coerceAtLeast(1L))
     }
     private fun checkpoint(force: Boolean) {
-        val p = player ?: return
+        if (demoPlayer != null) return
+        val p = sessionPlayer ?: return
         val key = documentKey ?: return
         val t = now()
         if (!force && t - lastCheckpoint < 2_000_000_000L && p.state != Playback.State.FINISHED) return
@@ -376,11 +398,16 @@ class MainActivity : Activity() {
             position.progress = p?.index ?: 0
         }
         position.isEnabled = !loading && (p?.size ?: 0) > 1
-        loadButton.isEnabled = !loading
-        openButton.isEnabled = !loading
-        helpButton.isEnabled = !loading
-        source.isEnabled = !loading
-        markdown.isEnabled = !loading
+        val editing = !loading && demoPlayer == null
+        exitDemo.visibility = if (demoPlayer != null) View.VISIBLE else View.GONE
+        status.visibility = if (demoPlayer != null) View.GONE else View.VISIBLE
+        loadButton.isEnabled = editing
+        openButton.isEnabled = editing
+        helpButton.isEnabled = editing
+        source.isEnabled = editing
+        markdown.isEnabled = editing
+        slower.isEnabled = wpm > ReadingSpeed.MIN
+        faster.isEnabled = wpm < ReadingSpeed.MAX
         play.isEnabled = !loading && p != null && p.size > 0
         previous.isEnabled = !loading && p != null && p.index > 0
         next.isEnabled = !loading && p != null && p.index + 1 < p.size
@@ -388,12 +415,19 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         val draft = restoredDraft ?: source.text.toString()
-        if (!largeDocument && draft.length <= 32_000) {
+        if (draft.length <= 32_000) {
             outState.putString("draft", draft)
             outState.putBoolean("draft_md", if (restoredDraft != null) restoredMarkdown else markdown.isChecked)
         }
     }
     override fun onResume() { super.onResume(); resumed = true; maybeIntroduction() }
     override fun onPause() { resumed = false; pause(); super.onPause() }
-    override fun onDestroy() { generation++; pending?.cancel(true); handler.removeCallbacksAndMessages(null); worker.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() {
+        introDialog?.dismiss()
+        generation++
+        pending?.cancel(true)
+        handler.removeCallbacksAndMessages(null)
+        worker.shutdownNow()
+        super.onDestroy()
+    }
 }

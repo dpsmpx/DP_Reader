@@ -32,3 +32,13 @@ CI #7 on a35799c failed during root classpath configuration in 14s, before Kotli
 
 ## CI #8 — instrumentation compilation repair
 CI #8 on 415a179 passed strict dependency verification for the executed configurations, app debug compilation/package, both JVM suites (14 text + 5 RSVP tests, zero failures), and release runtime graph audit (kotlin-stdlib 2.2.21 and JetBrains annotations 13.0). Failed at compileDebugAndroidTestKotlin: Kotlin inherited protected visibility on MainActivity.onActivityResult, preventing direct synthetic SAF callback calls in RecoveryAndImportTest. Explicit public override preserves callback behavior; no manifest/export change, no tests removed. Lint final report, owner signing and API26/35 tests did not complete. Retry on exact new commit.
+
+## 0.1.0-dev.6
+
+[CI #9](https://github.com/dpsmpx/DP_Reader/actions/runs/49651228145) на 250cd05 прошёл. Подробные результаты в [протоколе QA](../QA_ACCEPTANCE.md). Отпечаток SHA-256 сертификата подписанных APK из #5 и #9 проверен через apksigner и закреплён в scripts/build-signed.sh. При несовпадении сертификата из хранилища сборка прерывается до подписи. Готовый APK должен иметь одного подписанта с тем же сертификатом, ожидаемый package и minSdk 26. Смена сертификата требует отдельного решения владельца.
+
+Демо использует отдельный экземпляр Playback. Оно не пишет документ или позицию, оставляет черновик в редакторе и заканчивается при пересоздании Activity. Настройки скорости общие. Границы предложений и абзацев теперь хранятся в двух BitSet. Это позволяет переходить по большому тексту без создания промежуточных Word и подстрок. Тест сравнивает каждый переход с обычным списком. При отсутствии расширения файла допускается явный текстовый MIME. Явное постороннее расширение отклоняется даже при text/plain. На Android 12+ файлы, настройки и БД исключены из автоматического облачного копирования и переноса на другое устройство.
+
+Локально на JDK 17 с Gradle 8.13 прошли 22 JVM-теста (14 text, 8 RSVP), включая смену скорости во время чтения и последовательность без пропусков на 30, 150, 300, 1000 и 2000 слов/мин. Это детерминированные проверки часов движка. Фактическое время показа на экране ещё предстоит измерить.
+
+Локальная проверка dev.6 со строгой верификацией зависимостей включала lintDebug (0 ошибок, 4 предупреждения о версиях инструментов и тестовых библиотек), сборку debug, androidTest, неподписанного release и auditReleaseRuntime. Проверены debug-подписи, NOTICE внутри release, совпадение имён и форматов 46 строк RU/EN. Скрипт подписи отклонил отсутствующие секреты и стандартный отладочный сертификат, удалив временное хранилище во втором случае. Подпись владельца и тесты на эмуляторах выполняются в CI.

@@ -9,8 +9,8 @@ android {
         applicationId = "com.dpsmpx.dpreader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.1.0-dev.5"
+        versionCode = 6
+        versionName = "0.1.0-dev.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val releaseStore = System.getenv("DP_RELEASE_KEYSTORE")
@@ -59,11 +59,7 @@ tasks.register("auditReleaseRuntime") {
         }.toSortedSet()
         val allowed = setOf(
             "org.jetbrains.kotlin:kotlin-stdlib:2.2.21",
-            "org.jetbrains.kotlin:kotlin-stdlib-common:2.2.21",
-            "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.2.0",
-            "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.2.0",
-            "org.jetbrains:annotations:13.0",
-            "org.jetbrains:annotations:23.0.0"
+            "org.jetbrains:annotations:13.0"
         )
         val target = output.get().asFile
         target.parentFile.mkdirs()

@@ -3,6 +3,7 @@
     <string name="intro_title">Читайте по одному слову</string>
     <string name="intro_body">RSVP показывает слова в фиксированной области. Начинайте с комфортного темпа, делайте паузы и проверяйте, что запомнили. Высокая скорость не гарантирует понимания.</string>
     <string name="start_demo">Попробовать</string>
+    <string name="exit_demo">Завершить демо</string>
     <string name="demo">Начните с комфортного темпа. Прочитайте каждое слово, затем вспомните смысл предложения.</string>
     <string name="source_hint">Введите или вставьте текст</string>
     <string name="open_file">Открыть TXT / MD</string>

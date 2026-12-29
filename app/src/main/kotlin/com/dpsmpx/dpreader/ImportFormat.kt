@@ -12,6 +12,8 @@ internal object ImportFormat {
             throw Unsupported()
         if (md) return true
         if (plain) return false
+        // Some providers report text/plain for HTML, source code and other formats.
+        if (name.lastIndexOf('.') > 0) throw Unsupported()
         if (mime in markdown) return true
         if (mime == "text/plain") return false
         throw Unsupported()

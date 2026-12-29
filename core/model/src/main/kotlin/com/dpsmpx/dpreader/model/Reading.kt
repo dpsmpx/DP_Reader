@@ -19,3 +19,9 @@ object ReadingSpeed {
     fun clamp(wpm: Int) = wpm.coerceIn(MIN, MAX)
     fun durationNanos(wpm: Int): Long = 60_000_000_000L / clamp(wpm)
 }
+
+/** Inclusive search for the word ending a unit. Returns -1 if there is no such word. */
+interface BoundaryIndex {
+    fun nextEnd(from: Int, paragraphOnly: Boolean): Int
+    fun previousEnd(from: Int, paragraphOnly: Boolean): Int
+}

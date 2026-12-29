@@ -27,8 +27,9 @@ class QaDocumentProvider : ContentProvider() {
         if (mode != "r") throw FileNotFoundException("Read only")
         val bytes = when (uri.lastPathSegment) {
             "valid.md" -> "# Imported\n**document**.".toByteArray()
+            "valid.txt" -> "\uFEFFПривет мир".toByteArray()
             "invalid.txt" -> byteArrayOf(0xC3.toByte(), 0x28)
-            "unsupported.html" -> "<html>unsupported</html>".toByteArray()
+            "unsupported.html", "mislabelled.html" -> "<html>unsupported</html>".toByteArray()
             else -> throw FileNotFoundException("Fixture unavailable")
         }
         val file = File.createTempFile("qa-document-", ".tmp", context!!.cacheDir)

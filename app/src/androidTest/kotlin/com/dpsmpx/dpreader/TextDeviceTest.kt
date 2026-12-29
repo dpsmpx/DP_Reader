@@ -31,6 +31,10 @@ class TextDeviceTest {
         player.seek(999_999, 0)
         assertEquals("word", player.frame!!.word.text)
         assertEquals(4_999_995, player.frame!!.word.source.start)
+        player.seekBoundary(Playback.Boundary.PARAGRAPH, false, 0)
+        assertEquals(0, player.index)
+        player.seekBoundary(Playback.Boundary.SENTENCE, true, 0)
+        assertEquals(999_999, player.index)
         // Heap snapshot, not peak memory or a benchmark threshold.
         Log.i("DPReaderQA", "million-word index: elapsedMs=$buildMs heapUsedBytes=" +
             (runtime.totalMemory() - runtime.freeMemory()))

@@ -7,4 +7,9 @@
     <item type="id" name="reader_next" />
     <item type="id" name="reader_source" />
     <item type="id" name="reader_load" />
+    <item type="id" name="reader_exit_demo" />
+    <item type="id" name="reader_help" />
+    <item type="id" name="reader_previous" />
+    <item type="id" name="reader_faster" />
+    <item type="id" name="reader_slower" />
 </resources>

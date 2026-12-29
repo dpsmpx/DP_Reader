@@ -29,3 +29,11 @@ The strict CI run exposed three missing metadata entries due to incomplete initi
 Recorded those three only; original 623 SHA-256 entries untouched (626 total). Updated metadata SHA-256: `da59e84decf431766204df28749ca5dfdbd918134a1f251ab3c314adc2689ec6`. The two BOM hashes also match the existing DPmetaApp and DPpass inventories. This verifies the three added entries, not all prior TOFU pins. No change to strict verification or repository policy.
 
 CI #8 resolved release runtime inventory: `org.jetbrains.kotlin:kotlin-stdlib:2.2.21`, `org.jetbrains:annotations:13.0` only. Runtime audit succeeded; signed APK packaging and final notice check were not reached because instrumentation compilation failed. The remaining original dependency pins are TOFU; strict checks passed for executed configurations.
+
+## Сверка для dev.6
+
+В подписанном артефакте CI #9 на `250cd05` подтверждены Kotlin stdlib 2.2.21 и JetBrains annotations 13.0. Оба POM указывают Apache 2.0. В APK есть текст Apache 2.0, лицензии исходных фрагментов Kotlin и GPLv3. Уточнены версия и [источник annotations](https://repo.maven.apache.org/maven2/org/jetbrains/annotations/13.0/annotations-13.0.pom). Список разрешённых runtime-зависимостей ограничен этими двумя координатами.
+
+Заново загружены 626 файлов из Google Maven и Maven Central с учётом путей вариантов из Gradle Module Metadata. Для каждого файла вычислен SHA-256 и проверен по `gradle/verification-metadata.xml` с контрольной суммой `da59e84decf431766204df28749ca5dfdbd918134a1f251ab3c314adc2689ec6`. Все 626 совпали. Совпадение с репозиториями пакетов подтверждает содержимое на момент проверки. Подписи авторов отдельно не проверялись.
+
+[Инвентаризация](licenses/dependencies.tsv) охватывает все 354 координаты из файла верификации, включая инструменты, тестовые зависимости и родительские POM. Столбец POM source указывает, где объявлена лицензия. Использованы 295 закреплённых POM и 59 дополнительно полученных POM для компонентов с метаданными Gradle. Для четырёх родительских POM (jvnet-parent 1 и 3, oss-parent 7 и 9) декларация отсутствует. По этим четырём координатам в инвентаре есть только POM. Состав поставляемого приложения определяется отдельно по releaseRuntimeClasspath и содержимому APK.

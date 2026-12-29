@@ -17,18 +17,21 @@
 - [x] Зафиксировать candidate metadata из CI #6 (352 компонента / 623 артефакта SHA-256, metadata проверяется, без доверенных исключений); структурный аудит и сравнение Git blob выполнены.
 - [x] CI #7: три отсутствовавшие POM/BOM/module metadata записи проверены по Maven Central и зеркалу, добавлены без изменения прежних 623 SHA-256; 626 всего. Добавлена выгрузка отчётов об ошибках verification.
 - [x] CI #8 strict verification прошла для выполненных конфигураций, 19 JVM тестов + debug APK и runtime audit успешны; компиляция androidTest остановилась на protected callback.
-- [ ] Подтвердить полный strict CI после исправления видимости onActivityResult; независимая сверка всех старых checksum ещё не выполнена (TOFU baseline).
+- [x] CI #9 на 250cd05 прошёл полностью. Повторно загружены и сверены все 626 артефактов. См. docs/THIRD_PARTY.md.
 - [x] Улучшить стартовый экран: сначала чтение, затем источник; доступная перемотка и настройка размера слова с preview.
 - [ ] Измерить Material 3 Compose vs Views (пока выбраны platform Views без новых runtime-зависимостей; фактического сравнительного бенчмарка нет).
 - [x] Extended grapheme ranges и самостоятельные emoji/symbol tokens, keycaps, сокращения с кавычками, инициалы, длинная цепочка дефисов; fixtures JVM/Android.
-- [ ] CI #6 API26 выявил разделение ZWJ emoji/флагов; заменён regex на portable code-point scanner, сохранить неизменные проверки. Полный Unicode conformance suite пока отсутствует.
-- [ ] CI #6: процесс API26 упал в тесте 1 млн слов. Убран regex/Word allocation из построения индекса, добавлен crash log; повторить неизменный тест API26/35. Disk-backed streaming требуется для 1.0.0.
+- [x] ZWJ emoji и флаги с переносимым сканером прошли на обоих API в CI #9. Полный Unicode conformance suite пока отсутствует.
+- [x] После исправления падения из CI #6 тест индекса и перехода к миллионному слову прошёл на API26/35 в CI #9. Disk-backed streaming требуется для 1.0.0.
 - [x] Частное атомарное хранение последнего текста, checkpoint позиции по SHA-256, восстановление в паузе.
 - [x] Малый черновик до 32k UTF-16 при пересоздании Activity, single-flight импорт, skip/reopen onboarding, SeekBar.
 - [x] Device flow test (recreate, отказ пустого источника, competing request): прошёл API26 в CI #6.
-- [ ] Новые QA: SAF content-provider fixtures (отмена, неисправный UTF-8, недоступный URI, неподдерживаемый тип, валидный MD), разные PID после force-stop; результаты ожидаются.
+- [x] CI #9 на обоих API прошёл проверки SAF через тестовый провайдер и восстановление после force-stop с разными PID.
 - [x] О программе, офлайн GPL и Kotlin notices; runtime dependency allowlist + inventory, проверка notices в signed APK.
-- [ ] Проверить реальный runtime inventory, полноту лицензий и APK, обновить README/QA по результатам, закрыть 0.1.0.
+- [x] Проверить APK #9, runtime inventory, notices и лицензии, обновить README/QA. Сводка по 354 компонентам в docs/licenses/dependencies.tsv.
+- [x] dev.6 — разделить демо и сессию, индексировать границы, добавить тесты настроек скорости и навигации, проверять TXT с BOM и неверное расширение, закрепить сертификат.
+- [ ] Проверить dev.6 в exact-SHA CI с подписанным APK и матрицей API26/35.
+- [ ] Закрыть этап по QA_ACCEPTANCE.md, подготовить release notes и финальную версию 0.1.0. Отдельно проверить подписанный артефакт финального коммита.
 
 - [x] Исправить поиск sdkmanager после CI #2 (exit 127), setup-android и явный SDK path.
 - [x] Подключить owner signing, SHA-256 сертификата и APK, exact-SHA signed artifact (проверено CI #5).

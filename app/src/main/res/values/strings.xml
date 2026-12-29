@@ -3,6 +3,7 @@
     <string name="intro_title">Read one word at a time</string>
     <string name="intro_body">RSVP presents words in a fixed area. Start slowly, pause whenever needed, and check how well you remember the text. Higher speed does not guarantee comprehension.</string>
     <string name="start_demo">Try the demo</string>
+    <string name="exit_demo">Exit demo</string>
     <string name="demo">Start with a comfortable pace. Read each word, then recall what the sentence meant.</string>
     <string name="source_hint">Enter or paste text</string>
     <string name="open_file">Open TXT / MD</string>
@@ -13,7 +14,7 @@
     <string name="next">Next</string>
     <string name="slower">−5</string>
     <string name="faster">+5</string>
-    <string name="speed">%1$d words/min</string>
+    <string name="speed">%1$d WPM</string>
     <string name="progress">%1$d / %2$d</string>
     <string name="markdown">Markdown</string>
     <string name="empty">No readable words</string>

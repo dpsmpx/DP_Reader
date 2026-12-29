@@ -53,12 +53,16 @@ class ImportDeviceTest {
                 scenario.onActivity { it.onActivityResult(42, Activity.RESULT_CANCELED, null) }
                 assertEquals(key, store.read()!!.key)
                 for ((name, status) in listOf("invalid.txt" to R.string.error, "missing.txt" to R.string.error,
-                    "unsupported.html" to R.string.unsupported_file)) {
+                    "mislabelled.html" to R.string.unsupported_file, "unsupported.html" to R.string.unsupported_file)) {
                     scenario.onActivity { it.onActivityResult(42, Activity.RESULT_OK, result(name)) }
                     await(scenario) { ready(it) && it.findViewById<TextView>(R.id.reader_status).text.toString() == it.getString(status) }
                     assertEquals(key, store.read()!!.key)
                     scenario.onActivity { assertEquals("old", word(it)) }
                 }
+                scenario.onActivity { it.onActivityResult(42, Activity.RESULT_OK, result("valid.txt")) }
+                await(scenario) { ready(it) && word(it) == "Привет" }
+                assertFalse(store.read()!!.markdown)
+                assertEquals("Привет мир", store.read()!!.text)
                 scenario.onActivity { it.onActivityResult(42, Activity.RESULT_OK, result("valid.md")) }
                 await(scenario) { ready(it) && word(it) == "Imported" }
                 assertTrue(store.read()!!.markdown)

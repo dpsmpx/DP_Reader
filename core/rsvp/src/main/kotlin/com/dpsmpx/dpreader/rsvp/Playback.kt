@@ -53,20 +53,23 @@ class Playback(private val words: List<Word>, initialWpm: Int = ReadingSpeed.DEF
     /** Previous/next unit start; at end, stop at the last available word. */
     fun seekBoundary(boundary: Boundary, forward: Boolean, now: Long) {
         if (words.isEmpty()) return
-        fun end(i: Int): Boolean = when (boundary) {
-            Boundary.SENTENCE -> words[i].sentenceEnd || words[i].paragraphEnd
-            Boundary.PARAGRAPH -> words[i].paragraphEnd
+        val indexed = words as? BoundaryIndex
+        val paragraphOnly = boundary == Boundary.PARAGRAPH
+        fun end(i: Int) = words[i].let { it.paragraphEnd || (!paragraphOnly && it.sentenceEnd) }
+        fun unitStart(at: Int): Int {
+            if (at == 0) return 0
+            if (indexed != null) return indexed.previousEnd(at - 1, paragraphOnly) + 1
+            var start = at
+            while (start > 0 && !end(start - 1)) start--
+            return start
         }
-        var target = index
-        if (forward) {
-            while (target < words.lastIndex && !end(target)) target++
-            target = (target + 1).coerceAtMost(words.lastIndex)
+        val target = if (forward) {
+            val last = indexed?.nextEnd(index, paragraphOnly)
+                ?: (index..words.lastIndex).firstOrNull { end(it) } ?: -1
+            if (last < 0) words.lastIndex else (last + 1).coerceAtMost(words.lastIndex)
         } else {
-            while (target > 0 && !end(target - 1)) target--
-            if (target == index && target > 0) {
-                target--
-                while (target > 0 && !end(target - 1)) target--
-            }
+            val start = unitStart(index)
+            if (start == index && index > 0) unitStart(index - 1) else start
         }
         seek(target, now)
     }

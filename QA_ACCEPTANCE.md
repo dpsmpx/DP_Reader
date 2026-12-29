@@ -35,3 +35,16 @@ CI #6 exact 58d99e7: build, signed artifact checksum and certificate check succe
 CI #7 exact a35799c: strict classpath verification failed before compilation; three missing metadata files now pinned after byte comparison between Central and mirror. New exact-SHA verification pending; no milestone pass.
 
 CI #8 exact 415a179: strict checks, debug package, 19 JVM tests and release runtime audit succeeded; Android test compilation blocked by protected onActivityResult. Public override correction pending new CI. Emulator tests/signature/lint final result not confirmed.
+
+### Проверенная базовая сборка dev.5
+
+[CI #9](https://github.com/dpsmpx/DP_Reader/actions/runs/49651228145), `250cd051d653c475fcbf02a2475587de1125cb5e`. Strict verification, 19 JVM-тестов, lint (0 ошибок, 9 предупреждений), debug, androidTest, аудит runtime и подпись владельца прошли. Проверены SHA-256 ZIP-артефактов и содержимое отчётов. На обоих эмуляторах прошли 6 основных тестов и обе фазы восстановления с force-stop. Логи падений пусты.
+
+| Эмулятор | Индекс 1 млн слов, мс | Занято в куче после seek, байт | PID до и после |
+| --- | ---: | ---: | --- |
+| API 26 | 2896 | 20 630 512 | 4412 → 4461 |
+| API 35 | 2496 | 25 494 128 | 3437 → 3725 |
+
+Один замер на эмуляторе x86_64 с синтетической строкой `"word ".repeat(1_000_000)`. Время включает создание строки, память измерена однократно. Проверены переход к последнему слову и его смещение. Импорт большой книги с диска, пиковая память и восстановление миллиона слов требуют отдельных тестов. SAF проверялся через callback и тестовый провайдер. Системный выбор файла вручную не проверялся.
+
+Артефакт 16931706953 содержит APK 704 060 байт, versionCode 5, SHA-256 `f2f375e4bc21cd913e39117d50447387ec4795963be1677be81dfa4b92ab0c41`. Локально проверены файл контрольной суммы, source SHA, идентификатор пакета, версия, подпись через apksigner 36.0.0 и побайтовое совпадение NOTICE.txt с исходником этого коммита. Для последующих версий проверки повторяются.
