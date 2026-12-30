@@ -1,6 +1,12 @@
 DP Reader — Copyright dpsmpx. GNU GPL version 3.
 Source: https://github.com/dpsmpx/DP_Reader
 
+Bundled fonts by Christian Robertson, unmodified, Apache License 2.0 (text below).
+Roboto Regular — Copyright 2015 Google Inc. All Rights Reserved.
+Roboto is a trademark of Google. https://github.com/googlefonts/roboto
+Roboto Slab — Copyright 2018 The Roboto Slab Project Authors
+https://github.com/googlefonts/robotoslab
+
 Bundled Kotlin JVM standard library 2.2.21:
 Copyright 2010-2024 JetBrains s.r.o. and Kotlin Programming Language contributors.
 Apache License 2.0. https://github.com/JetBrains/kotlin/tree/v2.2.21

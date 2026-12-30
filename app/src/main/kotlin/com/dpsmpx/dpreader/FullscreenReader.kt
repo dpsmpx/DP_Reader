@@ -11,12 +11,17 @@ import kotlin.math.abs
 
 internal class FullscreenReader(
     activity: Activity,
-    fontSize: Int,
+    look: Appearance,
     toggle: () -> Unit,
-    seek: (Int) -> Unit
-) : Dialog(activity, R.style.AppTheme) {
+    seek: (Int) -> Unit,
+    swipe: (Int) -> Unit,
+    reposition: (Int, Int) -> Unit
+) : Dialog(activity, look.style) {
     private val word = ReaderWordView(context)
+    private var playing = false
+    private var positionLabel: CharSequence = ""
     private val progress = TextView(context)
+    private val move = ToggleButton(context)
     private val controls = LinearLayout(context)
     private fun button(label: Int, action: () -> Unit) = Button(context).apply {
         setText(label)
@@ -36,7 +41,7 @@ internal class FullscreenReader(
         }
         val gestures = CheckBox(context).apply {
             id = R.id.full_gestures
-            setText(R.string.full_gestures)
+            setText(R.string.full_gestures_label)
             isChecked = prefs.getBoolean("full_gestures", false)
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean("full_gestures", checked).apply()
@@ -44,6 +49,11 @@ internal class FullscreenReader(
         }
         val top = LinearLayout(context)
         top.addView(gestures, LinearLayout.LayoutParams(0, -2, 1f))
+        move.id = R.id.full_move
+        move.textOn = context.getString(R.string.full_move)
+        move.textOff = move.textOn
+        move.text = move.textOn
+        top.addView(move)
         top.addView(Button(context).apply {
             id = R.id.full_exit
             setText(R.string.full_exit)
@@ -51,15 +61,46 @@ internal class FullscreenReader(
         })
         panel.addView(top)
         word.id = R.id.full_word
-        word.textSize = fontSize.toFloat()
+        look.applyTo(word)
         word.setOnClickListener { toggle() }
         word.isClickable = gestures.isChecked
-        gestures.setOnClickListener { word.isClickable = gestures.isChecked }
+        gestures.setOnClickListener { word.isClickable = gestures.isChecked && !move.isChecked }
+        var savedX = look.x
+        var savedY = look.y
+        var tracking = false
+        move.setOnCheckedChangeListener { _, active ->
+            tracking = false
+            word.position(savedX, savedY)
+            if (active && playing) toggle()
+            word.isClickable = !active && gestures.isChecked
+            gestures.isEnabled = !active
+            progress.text = if (active) context.getString(R.string.move_hint) else positionLabel
+        }
         val threshold = 48 * context.resources.displayMetrics.density
         var x = 0f
         var y = 0f
-        var tracking = false
         word.setOnTouchListener { view, event ->
+            if (move.isChecked) {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { tracking = true; x = event.x; y = event.y }
+                    MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
+                        tracking = false
+                        word.position(savedX, savedY)
+                    }
+                    MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> if (tracking) {
+                        val px = (100 * event.x / view.width.coerceAtLeast(1)).toInt().coerceIn(0, 100)
+                        val py = (100 * event.y / view.height.coerceAtLeast(1)).toInt().coerceIn(0, 100)
+                        word.position(px, py)
+                        if (event.actionMasked == MotionEvent.ACTION_UP) {
+                            tracking = false
+                            savedX = px
+                            savedY = py
+                            reposition(px, py)
+                        }
+                    }
+                }
+                return@setOnTouchListener true
+            }
             if (!gestures.isChecked) return@setOnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { tracking = true; x = event.x; y = event.y }
@@ -68,7 +109,7 @@ internal class FullscreenReader(
                     tracking = false
                     val dx = event.x - x
                     val dy = event.y - y
-                    if (abs(dx) >= threshold && abs(dx) > abs(dy)) seek(if (dx < 0) 1 else -1)
+                    if (abs(dx) >= threshold && abs(dx) > abs(dy)) swipe(if (dx < 0) 1 else -1)
                     else if (abs(dx) < threshold / 3 && abs(dy) < threshold / 3) view.performClick()
                 }
             }
@@ -101,8 +142,11 @@ internal class FullscreenReader(
 
     fun display(player: Playback, position: CharSequence) {
         word.display(player.frame)
-        progress.text = position
-        word.keepScreenOn = player.state == Playback.State.PLAYING
+        playing = player.state == Playback.State.PLAYING
+        if (playing) move.isChecked = false
+        positionLabel = position
+        if (!move.isChecked) progress.text = position
+        word.keepScreenOn = playing
         play.setText(if (word.keepScreenOn) R.string.pause else R.string.play)
         previous.isEnabled = player.index > 0
         next.isEnabled = player.index + 1 < player.size

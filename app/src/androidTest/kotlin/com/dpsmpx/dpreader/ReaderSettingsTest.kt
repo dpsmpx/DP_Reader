@@ -15,6 +15,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Spinner
+import android.widget.ToggleButton
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -50,6 +52,68 @@ class ReaderSettingsTest {
             SystemClock.sleep(50)
         }
         fail("Timed out waiting for $word")
+    }
+
+    @Test fun appearancePreviewValidationThemeAndLargeDraft() {
+        val prefs = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
+        val store = SessionStore(context)
+        val previous = prefs.all
+        val saved = store.read()
+        val key = store.write("first second third", false)
+        val draft = "Я".repeat(32_001)
+        prefs.edit().putBoolean("introduced", true).putString("cursor_key", key)
+            .putInt("cursor_index", 1).putString("reading_mode", "ORP").putInt("theme", 0)
+            .putBoolean("highlight", true).putInt("font", 1).putString("focus_color", "").commit()
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                waitForWord(scenario, "second")
+                scenario.onActivity {
+                    it.findViewById<EditText>(R.id.reader_source).setText(draft)
+                    it.findViewById<Button>(R.id.reader_appearance).performClick()
+                }
+                scenario.onActivity {
+                    val dialog = it.settingsDialog!!
+                    val color = dialog.findViewById<EditText>(R.id.look_color)
+                    color.setText("invalid")
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                    assertNotNull(color.error)
+                    assertTrue(dialog.isShowing)
+                    color.setText("#0088FF")
+                    dialog.findViewById<Spinner>(R.id.look_font).setSelection(2)
+                    dialog.findViewById<Spinner>(R.id.look_theme).setSelection(3)
+                    dialog.findViewById<Spinner>(R.id.look_swipe).setSelection(1)
+                    dialog.findViewById<SeekBar>(R.id.look_spacing).progress = 8
+                    dialog.findViewById<SeekBar>(R.id.look_x).progress = 85
+                    dialog.findViewById<Button>(R.id.look_reset).performClick()
+                    assertEquals(50, dialog.findViewById<SeekBar>(R.id.look_x).progress)
+                    assertEquals(0.08f, dialog.findViewById<TextView>(R.id.look_preview).letterSpacing, 0.001f)
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                }
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                waitForWord(scenario, "second")
+                scenario.onActivity {
+                    val word = it.findViewById<TextView>(R.id.reader_word)
+                    assertEquals(0.08f, word.letterSpacing, 0.001f)
+                    assertEquals(2, prefs.getInt("font", -1))
+                    assertTrue(word.paint.hasGlyph("Я"))
+                    assertEquals(3, prefs.getInt("theme", -1))
+                    assertEquals(1, prefs.getInt("swipe", -1))
+                    val text = word.text as android.text.Spanned
+                    val span = text.getSpans(0, text.length, android.text.style.ForegroundColorSpan::class.java).single()
+                    assertEquals(android.graphics.Color.parseColor("#0088FF"), span.foregroundColor)
+                    assertEquals(draft, it.findViewById<EditText>(R.id.reader_source).text.toString())
+                    it.findViewById<Button>(R.id.reader_appearance).performClick()
+                    val dialog = it.settingsDialog!!
+                    dialog.findViewById<CheckBox>(R.id.look_focus).performClick()
+                    assertFalse(dialog.findViewById<EditText>(R.id.look_color).isEnabled)
+                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+                }
+                assertTrue(prefs.getBoolean("highlight", false))
+                assertEquals(key, store.read()!!.key)
+            }
+        } finally {
+            restore(saved, previous)
+        }
     }
 
     @Test fun characterRestoreFocusAndFullscreen() {
@@ -101,6 +165,14 @@ class ReaderSettingsTest {
                     assertTrue(word.keepScreenOn)
                     full.findViewById<Button>(R.id.full_play).performClick()
                     assertFalse(word.keepScreenOn)
+                    val move = full.findViewById<ToggleButton>(R.id.full_move)
+                    move.performClick()
+                    touch(MotionEvent.ACTION_DOWN, distance)
+                    touch(MotionEvent.ACTION_MOVE, 0f)
+                    touch(MotionEvent.ACTION_UP, 0f)
+                    assertEquals(0, prefs.getInt("focus_x", -1))
+                    assertEquals(text.toString(), word.text.toString())
+                    move.performClick()
                     full.findViewById<Button>(R.id.full_exit).performClick()
                 }
                 scenario.onActivity {
@@ -260,7 +332,8 @@ class ReaderSettingsTest {
         else android.util.AtomicFile(java.io.File(context.filesDir, "last-reader-v1")).delete()
         val edit = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE).edit()
         val keys = listOf("introduced", "cursor_key", "cursor_index", "wpm", "step", "font_size",
-            "reading_mode", "pause_strength", "group_size", "context_preview", "character_offset", "full_gestures")
+            "reading_mode", "pause_strength", "group_size", "context_preview", "character_offset", "full_gestures",
+            "theme", "font", "spacing", "highlight", "focus_color", "focus_x", "focus_y", "swipe")
         for (name in keys) {
             when (val value = previous[name]) {
                 is Int -> edit.putInt(name, value)

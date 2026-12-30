@@ -36,7 +36,6 @@
     <string name="seek_position">Reading position</string>
     <string name="appearance">Appearance</string>
     <string name="preview_word">Reading</string>
-    <string name="font_size">Word size</string>
     <string name="font_value">Word size: %1$d sp</string>
     <string name="skip_intro">Skip</string>
     <string name="unsupported_file">Only TXT and Markdown files are supported.</string>
@@ -66,5 +65,36 @@
     <string name="orp_description">The highlighted part stays near the center when the word fits on one line.</string>
     <string name="reader_full">Full screen</string>
     <string name="full_exit">Exit</string>
-    <string name="full_gestures">Tap to play or pause · swipe to seek</string>
+    <string name="look_theme">Theme</string>
+    <string name="look_font">Reading font</string>
+    <string name="look_spacing">Letter spacing · %1$d%%</string>
+    <string name="look_focus">Highlight the focus in ORP</string>
+    <string name="look_color">Focus color #RRGGBB · blank for theme</string>
+    <string name="look_error">Enter six hex digits, e.g. #008080</string>
+    <string name="look_x">Horizontal position · %1$d%%</string>
+    <string name="look_y">Vertical position · %1$d%%</string>
+    <string name="look_reset">Center text</string>
+    <string name="look_swipe">Full-screen swipe left / right</string>
+    <string name="full_move">Move</string>
+    <string name="full_gestures_label">Tap and swipe</string>
+    <string name="move_hint">Drag the text, then turn off Move</string>
+    <string-array name="theme_options">
+        <item>System</item>
+        <item>Light</item>
+        <item>Dark</item>
+        <item>AMOLED</item>
+    </string-array>
+    <string-array name="font_options">
+        <item>System</item>
+        <item>Roboto</item>
+        <item>Roboto Slab</item>
+        <item>Monospace</item>
+    </string-array>
+    <string-array name="swipe_options">
+        <item>Next / previous word</item>
+        <item>Next / previous sentence</item>
+        <item>Next / previous paragraph</item>
+        <item>Faster / slower</item>
+        <item>Tap only</item>
+    </string-array>
 </resources>

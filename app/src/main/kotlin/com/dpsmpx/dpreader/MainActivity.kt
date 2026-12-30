@@ -42,12 +42,13 @@ class MainActivity : Activity() {
     private var documentKey: String? = null
     private var lastCheckpoint = 0L
     private var largeDocument = false
-    private var fontSize = 34
+    private lateinit var appearance: Appearance
     private var dragging = false
     internal var introDialog: AlertDialog? = null
         private set
     internal var settingsDialog: AlertDialog? = null
         private set
+    private data class Draft(val text: String, val markdown: Boolean)
     private var restoredDraft: String? = null
     private var restoredMarkdown = false
     private lateinit var loadButton: Button
@@ -80,15 +81,17 @@ class MainActivity : Activity() {
     private fun now() = SystemClock.elapsedRealtimeNanos()
     private fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()
     override fun onCreate(savedInstanceState: Bundle?) {
+        appearance = Appearance.read(getPreferences(MODE_PRIVATE))
+        setTheme(appearance.style)
         super.onCreate(savedInstanceState)
         sessions = SessionStore(this)
         val prefs = getPreferences(MODE_PRIVATE)
         modes = ModeSettings.read(prefs)
         wpm = ReadingSpeed.clamp(prefs.getInt("wpm", ReadingSpeed.DEFAULT))
         step = prefs.getInt("step", ReadingSpeed.DEFAULT_STEP).coerceIn(1, 200)
-        fontSize = prefs.getInt("font_size", 34).coerceIn(18, 60)
-        restoredDraft = savedInstanceState?.getString("draft")
-        restoredMarkdown = savedInstanceState?.getBoolean("draft_md") ?: false
+        val retained = lastNonConfigurationInstance as? Draft
+        restoredDraft = retained?.text ?: savedInstanceState?.getString("draft")
+        restoredMarkdown = retained?.markdown ?: savedInstanceState?.getBoolean("draft_md") ?: false
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12)) }
         scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
         scroll.setOnApplyWindowInsetsListener { v, insets ->
@@ -115,7 +118,7 @@ class MainActivity : Activity() {
         root.addView(exitDemo)
         word = ReaderWordView(this).apply {
             id = R.id.reader_word
-            gravity = Gravity.CENTER; textSize = fontSize.toFloat(); minHeight = dp(112)
+            appearance.applyTo(this); minHeight = dp(112)
             setPadding(dp(8), dp(12), dp(8), dp(12))
         }
         root.addView(word, LinearLayout.LayoutParams(-1, -2))
@@ -301,7 +304,18 @@ class MainActivity : Activity() {
         val current = player ?: return
         if (loading || fullscreen != null) return
         pause()
-        val dialog = FullscreenReader(this, fontSize, ::toggle, ::seek)
+        val dialog = FullscreenReader(this, appearance, ::toggle, ::seek, { direction ->
+            when (appearance.swipe) {
+                0 -> seek(direction)
+                1 -> boundary(Playback.Boundary.SENTENCE, direction > 0)
+                2 -> boundary(Playback.Boundary.PARAGRAPH, direction > 0)
+                3 -> changeSpeed(direction * step)
+            }
+        }, { x, y ->
+            appearance = appearance.copy(x = x, y = y)
+            word.position(x, y)
+            appearance.save(getPreferences(MODE_PRIVATE))
+        })
         fullscreen = dialog
         dialog.setOnDismissListener {
             fullscreen = null
@@ -393,35 +407,16 @@ class MainActivity : Activity() {
     }
     private fun appearanceSettings() {
         pause()
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(12), dp(24), dp(12)) }
-        val preview = TextView(this).apply {
-            text = getString(R.string.preview_word); gravity = Gravity.CENTER; textSize = fontSize.toFloat()
-        }
-        val sizeLabel = TextView(this).apply { text = getString(R.string.font_value, fontSize) }
-        var chosen = fontSize
-        val slider = SeekBar(this).apply {
-            id = R.id.reader_font_slider
-            max = 42; progress = fontSize - 18; contentDescription = getString(R.string.font_size)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onStartTrackingTouch(bar: SeekBar) {}
-                override fun onStopTrackingTouch(bar: SeekBar) {}
-                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-                    chosen = value + 18
-                    preview.textSize = chosen.toFloat()
-                    sizeLabel.text = getString(R.string.font_value, chosen)
-                }
-            })
-        }
-        panel.addView(preview); panel.addView(sizeLabel); panel.addView(slider)
-        val dialog = AlertDialog.Builder(this).setTitle(R.string.appearance)
-            .setView(ScrollView(this).apply { addView(panel) })
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                fontSize = chosen
-                word.textSize = fontSize.toFloat()
-                getPreferences(MODE_PRIVATE).edit().putInt("font_size", fontSize).apply()
-            }.create()
-        showSettings(dialog)
+        showSettings(appearance.dialog(this) { chosen ->
+            val changeTheme = chosen.themeIndex != appearance.themeIndex
+            appearance = chosen
+            chosen.save(getPreferences(MODE_PRIVATE))
+            if (changeTheme) recreate()
+            else {
+                chosen.applyTo(word)
+                render()
+            }
+        })
     }
     private fun schedule() {
         handler.removeCallbacks(tick)
@@ -488,9 +483,17 @@ class MainActivity : Activity() {
         markdown.isEnabled = editing
         slower.isEnabled = wpm > ReadingSpeed.MIN
         faster.isEnabled = wpm < ReadingSpeed.MAX
+        findViewById<Button>(R.id.reader_appearance).isEnabled = !loading
         fullButton.isEnabled = !loading && p != null
         play.isEnabled = !loading && p != null && p.size > 0
     }
+    // A large editor draft can survive recreation in memory without occupying the Binder bundle.
+    override fun onRetainNonConfigurationInstance(): Any? {
+        val text = restoredDraft ?: source.text
+        if (text.length <= 32_000) return null
+        return Draft(text.toString(), if (restoredDraft != null) restoredMarkdown else markdown.isChecked)
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         val draft = restoredDraft ?: source.text.toString()

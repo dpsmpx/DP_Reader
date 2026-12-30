@@ -33,4 +33,15 @@
     <item type="id" name="full_word" />
     <item type="id" name="full_play" />
     <item type="id" name="full_gestures" />
+    <item type="id" name="look_preview" />
+    <item type="id" name="look_theme" />
+    <item type="id" name="look_font" />
+    <item type="id" name="look_spacing" />
+    <item type="id" name="look_focus" />
+    <item type="id" name="look_color" />
+    <item type="id" name="look_x" />
+    <item type="id" name="look_y" />
+    <item type="id" name="look_reset" />
+    <item type="id" name="look_swipe" />
+    <item type="id" name="full_move" />
 </resources>

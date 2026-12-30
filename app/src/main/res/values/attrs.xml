@@ -1,0 +1,7 @@
+<resources>
+    <declare-styleable name="ReaderPreview">
+        <attr name="android:colorBackground" />
+        <attr name="android:textColorPrimary" />
+        <attr name="android:colorAccent" />
+    </declare-styleable>
+</resources>

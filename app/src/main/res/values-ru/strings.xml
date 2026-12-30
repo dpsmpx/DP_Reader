@@ -36,7 +36,6 @@
     <string name="seek_position">Позиция чтения</string>
     <string name="appearance">Внешний вид</string>
     <string name="preview_word">Чтение</string>
-    <string name="font_size">Размер слова</string>
     <string name="font_value">Размер слова: %1$d sp</string>
     <string name="skip_intro">Пропустить</string>
     <string name="unsupported_file">Поддерживаются только файлы TXT и Markdown.</string>
@@ -66,5 +65,36 @@
     <string name="orp_description">Выделенная часть слова остаётся у центра, если слово помещается в одну строку.</string>
     <string name="reader_full">На весь экран</string>
     <string name="full_exit">Выйти</string>
-    <string name="full_gestures">Касание — старт или пауза · смахивание — переход</string>
+    <string name="look_theme">Тема</string>
+    <string name="look_font">Шрифт чтения</string>
+    <string name="look_spacing">Межбуквенный интервал · %1$d%%</string>
+    <string name="look_focus">Выделять опорную букву в ORP</string>
+    <string name="look_color">Цвет фокуса #RRGGBB · пусто для цвета темы</string>
+    <string name="look_error">Введите шесть цифр HEX, например #008080</string>
+    <string name="look_x">По горизонтали · %1$d%%</string>
+    <string name="look_y">По вертикали · %1$d%%</string>
+    <string name="look_reset">По центру</string>
+    <string name="look_swipe">На весь экран · смахивание влево / вправо</string>
+    <string name="full_move">Двигать</string>
+    <string name="full_gestures_label">Касания и жесты</string>
+    <string name="move_hint">Перетащите текст и отключите «Двигать»</string>
+    <string-array name="theme_options">
+        <item>Системная</item>
+        <item>Светлая</item>
+        <item>Тёмная</item>
+        <item>AMOLED</item>
+    </string-array>
+    <string-array name="font_options">
+        <item>Системный</item>
+        <item>Roboto</item>
+        <item>Roboto Slab</item>
+        <item>Моноширинный</item>
+    </string-array>
+    <string-array name="swipe_options">
+        <item>Следующее / предыдущее слово</item>
+        <item>Следующее / предыдущее предложение</item>
+        <item>Следующий / предыдущий абзац</item>
+        <item>Быстрее / медленнее</item>
+        <item>Только касание</item>
+    </string-array>
 </resources>
