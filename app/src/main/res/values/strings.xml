@@ -60,4 +60,11 @@
     <string name="base_speed">Base · %1$d WPM</string>
     <string name="measured_speed">Average · %1$d WPM</string>
     <string name="no_speed">Average · —</string>
+    <string name="mode_character">Character</string>
+    <string name="mode_orp">Fixed focus (ORP)</string>
+    <string name="character_description">One grapheme at a time. Speed counts whole words. A minimum of 34 ms per grapheme can lower the average.</string>
+    <string name="orp_description">The highlighted part stays near the center when the word fits on one line.</string>
+    <string name="reader_full">Full screen</string>
+    <string name="full_exit">Exit</string>
+    <string name="full_gestures">Tap to play or pause · swipe to seek</string>
 </resources>

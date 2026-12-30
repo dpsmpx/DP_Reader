@@ -58,7 +58,10 @@ class MainActivity : Activity() {
     private lateinit var scroll: ScrollView
     private lateinit var source: EditText
     private lateinit var markdown: CheckBox
-    private lateinit var word: TextView
+    private lateinit var word: ReaderWordView
+    private lateinit var fullButton: Button
+    internal var fullscreen: FullscreenReader? = null
+        private set
     private lateinit var speed: TextView
     private lateinit var progress: TextView
     private lateinit var play: Button
@@ -110,7 +113,7 @@ class MainActivity : Activity() {
         root.addView(status)
         exitDemo = button(R.string.exit_demo) { leaveDemo() }.apply { id = R.id.reader_exit_demo }
         root.addView(exitDemo)
-        word = TextView(this).apply {
+        word = ReaderWordView(this).apply {
             id = R.id.reader_word
             gravity = Gravity.CENTER; textSize = fontSize.toFloat(); minHeight = dp(112)
             setPadding(dp(8), dp(12), dp(8), dp(12))
@@ -143,7 +146,8 @@ class MainActivity : Activity() {
         root.addView(row(button(R.string.previous_sentence) { boundary(Playback.Boundary.SENTENCE, false) }, button(R.string.next_sentence) { boundary(Playback.Boundary.SENTENCE, true) }))
         root.addView(row(button(R.string.previous_paragraph) { boundary(Playback.Boundary.PARAGRAPH, false) }, button(R.string.next_paragraph) { boundary(Playback.Boundary.PARAGRAPH, true) }))
         modeButton = button(R.string.mode_settings) { modeSettings() }.apply { id = R.id.reader_mode }
-        root.addView(modeButton)
+        fullButton = button(R.string.reader_full) { openFullscreen() }.apply { id = R.id.reader_full }
+        root.addView(row(modeButton, fullButton))
         speed = label(R.string.ready).apply { gravity = Gravity.CENTER }
         measured = label(R.string.no_speed).apply { id = R.id.reader_measured; gravity = Gravity.CENTER }
         root.addView(row(speed, measured))
@@ -271,7 +275,7 @@ class MainActivity : Activity() {
                     sessionPlayer = Playback(tokens, wpm, modes.presentation)
                     val prefs = getPreferences(MODE_PRIVATE)
                     if (restore && prefs.getString("cursor_key", null) == key) {
-                        player?.seek(prefs.getInt("cursor_index", 0), now())
+                        player?.restore(prefs.getInt("cursor_index", 0), prefs.getInt("character_offset", 0), now())
                     }
                     checkpoint(true)
                     status.setText(if (largeDocument) R.string.large_loaded else R.string.ready)
@@ -293,6 +297,20 @@ class MainActivity : Activity() {
             }
         }
     }
+    private fun openFullscreen() {
+        val current = player ?: return
+        if (loading || fullscreen != null) return
+        pause()
+        val dialog = FullscreenReader(this, fontSize, ::toggle, ::seek)
+        fullscreen = dialog
+        dialog.setOnDismissListener {
+            fullscreen = null
+            if (!isDestroyed) pause()
+        }
+        dialog.show()
+        dialog.display(current, progress.text)
+    }
+
     private fun toggle() {
         if (loading) return
         val p = player ?: return
@@ -418,7 +436,8 @@ class MainActivity : Activity() {
         val t = now()
         if (!force && t - lastCheckpoint < 2_000_000_000L && p.state != Playback.State.FINISHED) return
         lastCheckpoint = t
-        getPreferences(MODE_PRIVATE).edit().putString("cursor_key", key).putInt("cursor_index", p.index).apply()
+        getPreferences(MODE_PRIVATE).edit().putString("cursor_key", key).putInt("cursor_index", p.index)
+            .putInt("character_offset", p.frame?.characterOffset ?: 0).apply()
     }
     private fun pause() {
         handler.removeCallbacks(tick)
@@ -429,12 +448,13 @@ class MainActivity : Activity() {
     private fun renderFrame() {
         val p = player
         val frame = p?.frame
-        word.text = frame?.displayText.orEmpty()
+        word.display(frame)
         progress.text = when {
             frame == null -> getString(R.string.progress, 0, 0)
             frame.wordCount > 1 -> getString(R.string.group_progress, p.index + 1, p.index + frame.wordCount, p.size)
             else -> getString(R.string.progress, p.index + 1, p.size)
         }
+        if (p != null) fullscreen?.display(p, progress.text)
         measured.text = p?.measuredWpm?.let { getString(R.string.measured_speed, it) }
             ?: getString(R.string.no_speed)
         if (!dragging) {
@@ -468,6 +488,7 @@ class MainActivity : Activity() {
         markdown.isEnabled = editing
         slower.isEnabled = wpm > ReadingSpeed.MIN
         faster.isEnabled = wpm < ReadingSpeed.MAX
+        fullButton.isEnabled = !loading && p != null
         play.isEnabled = !loading && p != null && p.size > 0
     }
     override fun onSaveInstanceState(outState: Bundle) {
@@ -481,6 +502,7 @@ class MainActivity : Activity() {
     override fun onResume() { super.onResume(); resumed = true; maybeIntroduction() }
     override fun onPause() { resumed = false; pause(); super.onPause() }
     override fun onDestroy() {
+        fullscreen?.dismiss()
         settingsDialog?.dismiss()
         introDialog?.dismiss()
         generation++

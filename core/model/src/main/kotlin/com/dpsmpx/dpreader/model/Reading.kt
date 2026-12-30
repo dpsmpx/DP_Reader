@@ -15,7 +15,10 @@ data class ReadingFrame(
     val cursor: ReadingCursor,
     val durationNanos: Long,
     val wordCount: Int = 1,
-    val displayText: String = word.text
+    val displayText: String = word.text,
+    val characterOffset: Int = 0,
+    val characterDivisor: Int = 1,
+    val focus: SourceRange? = null
 )
 
 object ReadingSpeed {

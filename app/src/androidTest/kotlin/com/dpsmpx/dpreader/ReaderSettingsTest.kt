@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.MotionEvent
 import android.view.View
 import android.widget.CheckBox
 import android.widget.RadioButton
@@ -49,6 +50,67 @@ class ReaderSettingsTest {
             SystemClock.sleep(50)
         }
         fail("Timed out waiting for $word")
+    }
+
+    @Test fun characterRestoreFocusAndFullscreen() {
+        val prefs = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
+        val store = SessionStore(context)
+        val previous = prefs.all
+        val saved = store.read()
+        val key = store.write("а́бвг second", false)
+        prefs.edit().putBoolean("introduced", true).putString("cursor_key", key)
+            .putInt("cursor_index", 0).putInt("character_offset", 2)
+            .putString("reading_mode", "CHARACTER").putBoolean("full_gestures", false).commit()
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                waitForWord(scenario, "б")
+                scenario.recreate()
+                waitForWord(scenario, "б")
+                scenario.onActivity {
+                    it.findViewById<Button>(R.id.reader_mode).performClick()
+                    val dialog = it.settingsDialog!!
+                    dialog.findViewById<RadioButton>(R.id.mode_orp).performClick()
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                }
+                waitForWord(scenario, "а́бвг")
+                scenario.onActivity {
+                    val text = it.findViewById<TextView>(R.id.reader_word).text as android.text.Spanned
+                    val span = text.getSpans(0, text.length, android.text.style.ForegroundColorSpan::class.java).single()
+                    assertEquals(2, text.getSpanStart(span))
+                    it.findViewById<Button>(R.id.reader_full).performClick()
+                    val full = it.fullscreen!!
+                    val word = full.findViewById<TextView>(R.id.full_word)
+                    assertEquals(text.toString(), word.text.toString())
+                    assertFalse(word.isClickable)
+                    assertFalse(word.performClick())
+                    full.findViewById<CheckBox>(R.id.full_gestures).performClick()
+                    val start = SystemClock.uptimeMillis()
+                    fun touch(action: Int, x: Float) {
+                        val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, 20f, 0)
+                        try { word.dispatchTouchEvent(event) } finally { event.recycle() }
+                    }
+                    val distance = 80f * context.resources.displayMetrics.density
+                    touch(MotionEvent.ACTION_DOWN, distance)
+                    touch(MotionEvent.ACTION_UP, 0f)
+                    assertEquals("second", word.text.toString())
+                    touch(MotionEvent.ACTION_DOWN, 0f)
+                    touch(MotionEvent.ACTION_UP, distance)
+                    assertEquals(text.toString(), word.text.toString())
+                    touch(MotionEvent.ACTION_DOWN, 10f)
+                    touch(MotionEvent.ACTION_UP, 10f)
+                    assertTrue(word.keepScreenOn)
+                    full.findViewById<Button>(R.id.full_play).performClick()
+                    assertFalse(word.keepScreenOn)
+                    full.findViewById<Button>(R.id.full_exit).performClick()
+                }
+                scenario.onActivity {
+                    assertNull(it.fullscreen)
+                    assertEquals(it.getString(R.string.play), it.findViewById<Button>(R.id.reader_play).text.toString())
+                }
+            }
+        } finally {
+            restore(saved, previous)
+        }
     }
 
     @Test fun modeSelectionPreviewAndRecreation() {
@@ -198,7 +260,7 @@ class ReaderSettingsTest {
         else android.util.AtomicFile(java.io.File(context.filesDir, "last-reader-v1")).delete()
         val edit = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE).edit()
         val keys = listOf("introduced", "cursor_key", "cursor_index", "wpm", "step", "font_size",
-            "reading_mode", "pause_strength", "group_size", "context_preview")
+            "reading_mode", "pause_strength", "group_size", "context_preview", "character_offset", "full_gestures")
         for (name in keys) {
             when (val value = previous[name]) {
                 is Int -> edit.putInt(name, value)

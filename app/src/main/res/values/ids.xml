@@ -26,4 +26,11 @@
     <item type="id" name="mode_strength" />
     <item type="id" name="mode_group_size" />
     <item type="id" name="mode_context" />
+    <item type="id" name="mode_character" />
+    <item type="id" name="mode_orp" />
+    <item type="id" name="reader_full" />
+    <item type="id" name="full_exit" />
+    <item type="id" name="full_word" />
+    <item type="id" name="full_play" />
+    <item type="id" name="full_gestures" />
 </resources>

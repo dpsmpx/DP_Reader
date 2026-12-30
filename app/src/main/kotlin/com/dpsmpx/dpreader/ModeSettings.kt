@@ -30,6 +30,8 @@ internal data class ModeSettings(val presentation: Presentation, val preview: Bo
     }
 
     val title get() = when (presentation.mode) {
+        ReadingMode.CHARACTER -> R.string.mode_character
+        ReadingMode.ORP -> R.string.mode_orp
         ReadingMode.CLASSIC -> R.string.mode_classic
         ReadingMode.ADAPTIVE -> R.string.mode_adaptive
         ReadingMode.CHUNK -> R.string.mode_chunk
@@ -49,6 +51,8 @@ internal data class ModeSettings(val presentation: Presentation, val preview: Bo
         choice(R.id.mode_classic, R.string.mode_classic, ReadingMode.CLASSIC)
         choice(R.id.mode_adaptive, R.string.mode_adaptive, ReadingMode.ADAPTIVE)
         choice(R.id.mode_chunk, R.string.mode_chunk, ReadingMode.CHUNK)
+        choice(R.id.mode_character, R.string.mode_character, ReadingMode.CHARACTER)
+        choice(R.id.mode_orp, R.string.mode_orp, ReadingMode.ORP)
         panel.addView(choices)
         val explanation = TextView(this).apply { textSize = 16f }
         panel.addView(explanation)
@@ -81,12 +85,16 @@ internal data class ModeSettings(val presentation: Presentation, val preview: Bo
         val (strengthLabel, strength) = slider(R.id.mode_strength, R.string.mode_strength, 50, 150, presentation.strength)
         val (groupLabel, group) = slider(R.id.mode_group_size, R.string.mode_group_size, 2, 5, presentation.groupSize)
         fun selected() = when (choices.checkedRadioButtonId) {
+            R.id.mode_character -> ReadingMode.CHARACTER
+            R.id.mode_orp -> ReadingMode.ORP
             R.id.mode_classic -> ReadingMode.CLASSIC
             R.id.mode_chunk -> ReadingMode.CHUNK
             else -> ReadingMode.ADAPTIVE
         }
         fun refresh() {
             explanation.setText(when (selected()) {
+                ReadingMode.CHARACTER -> R.string.character_description
+                ReadingMode.ORP -> R.string.orp_description
                 ReadingMode.CLASSIC -> R.string.classic_description
                 ReadingMode.ADAPTIVE -> R.string.adaptive_description
                 ReadingMode.CHUNK -> R.string.chunk_description

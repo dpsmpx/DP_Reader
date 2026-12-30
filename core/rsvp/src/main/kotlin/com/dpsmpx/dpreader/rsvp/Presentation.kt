@@ -7,7 +7,7 @@ import com.dpsmpx.dpreader.model.ReadingSpeed
 import com.dpsmpx.dpreader.model.Word
 import com.dpsmpx.dpreader.text.Graphemes
 
-enum class ReadingMode { CLASSIC, ADAPTIVE, CHUNK }
+enum class ReadingMode { CLASSIC, ADAPTIVE, CHUNK, CHARACTER, ORP }
 
 data class Presentation(
     val mode: ReadingMode = ReadingMode.ADAPTIVE,
@@ -25,6 +25,16 @@ data class Presentation(
         val cursor = ReadingCursor(index)
         return when (mode) {
             ReadingMode.CLASSIC -> ReadingFrame(first, cursor, base)
+            ReadingMode.CHARACTER -> {
+                // Further subdivisions would fall below the minimum interval even at 30 WPM.
+                val divisor = Graphemes.ranges(first.text).take(60).count()
+                character(first, cursor, base, 0, divisor)
+            }
+            ReadingMode.ORP -> {
+                val clusters = Graphemes.ranges(first.text).take(16).toList()
+                val anchor = clusters[(clusters.size - 1) / 3]
+                ReadingFrame(first, cursor, base, focus = anchor)
+            }
             ReadingMode.ADAPTIVE -> {
                 val extra = extraPercent(first)
                 ReadingFrame(first, cursor, base + base * extra * strength / 10_000)
@@ -45,6 +55,11 @@ data class Presentation(
             }
         }
     }
+
+    internal fun character(word: Word, cursor: ReadingCursor, base: Long, offset: Int, divisor: Int) =
+        ReadingFrame(word, cursor, maxOf(34_000_000L, base / divisor),
+            displayText = word.text.substring(offset, Graphemes.end(word.text, offset)),
+            characterOffset = offset, characterDivisor = divisor)
 
     // Only the strongest punctuation pause applies. Trust the scanner on abbreviations.
     private fun extraPercent(word: Word): Int {

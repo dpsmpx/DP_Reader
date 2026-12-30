@@ -30,7 +30,7 @@ object Graphemes {
     }
 
     /** End of the cluster starting at a code-point boundary. */
-    internal fun end(text: String, start: Int): Int {
+    fun end(text: String, start: Int): Int {
         var previous = text.codePointAt(start)
         var i = start + Character.charCount(previous)
         if (previous == 0x0D && i < text.length && text[i] == '\n') return i + 1

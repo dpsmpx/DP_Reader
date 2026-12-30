@@ -60,4 +60,11 @@
     <string name="base_speed">Базовая скорость · %1$d слов/мин</string>
     <string name="measured_speed">В среднем · %1$d слов/мин</string>
     <string name="no_speed">В среднем · —</string>
+    <string name="mode_character">Посимвольный</string>
+    <string name="mode_orp">Фиксированный фокус (ORP)</string>
+    <string name="character_description">По одной графеме за раз. Скорость считается по целым словам. Минимум 34 мс на графему может снизить средний темп.</string>
+    <string name="orp_description">Выделенная часть слова остаётся у центра, если слово помещается в одну строку.</string>
+    <string name="reader_full">На весь экран</string>
+    <string name="full_exit">Выйти</string>
+    <string name="full_gestures">Касание — старт или пауза · смахивание — переход</string>
 </resources>

@@ -25,6 +25,8 @@ class Playback(
     private var remaining = frame?.durationNanos ?: 0L
     private var startedAt = 0L
     private var frameElapsed = 0L
+    private var restoredMidWord = false
+    private var partialWordNanos = 0L
     private var completedNanos = 0L
     private var completedWords = 0
 
@@ -52,9 +54,20 @@ class Playback(
     /** A late callback completes exactly one frame. No frame is skipped to catch up. */
     fun tick(now: Long): Boolean {
         if (state != State.PLAYING || now < deadline) return false
-        val count = frame!!.wordCount
-        completedWords += count
-        completedNanos += frameElapsed + (now - startedAt).coerceAtLeast(0)
+        val current = frame!!
+        val count = current.wordCount
+        partialWordNanos += frameElapsed + (now - startedAt).coerceAtLeast(0)
+        val nextOffset = current.characterOffset + current.displayText.length
+        if (presentation.mode == ReadingMode.CHARACTER && nextOffset < current.word.text.length) {
+            startCharacter(current, nextOffset, now)
+            return true
+        }
+        if (!restoredMidWord) {
+            completedWords += count
+            completedNanos += partialWordNanos
+        }
+        restoredMidWord = false
+        partialWordNanos = 0L
         if (index + count >= size) {
             state = State.FINISHED
         } else {
@@ -66,6 +79,16 @@ class Playback(
     private fun startFrame(target: Int, now: Long) {
         index = target
         frame = presentation.frame(words, index, wpm)
+        resetInterval(now)
+    }
+
+    private fun startCharacter(current: ReadingFrame, offset: Int, now: Long) {
+        frame = presentation.character(current.word, current.cursor, ReadingSpeed.durationNanos(wpm),
+            offset, current.characterDivisor)
+        resetInterval(now)
+    }
+
+    private fun resetInterval(now: Long) {
         remaining = frame!!.durationNanos
         frameElapsed = 0L
         startedAt = now
@@ -75,9 +98,24 @@ class Playback(
     fun seek(target: Int, now: Long) {
         if (words.isEmpty()) return
         if (state == State.FINISHED) state = State.PAUSED
+        partialWordNanos = 0L
+        restoredMidWord = false
         completedWords = 0
         completedNanos = 0L
         startFrame(target.coerceIn(0, words.lastIndex), now)
+    }
+
+    fun restore(target: Int, offset: Int, now: Long) {
+        seek(target, now)
+        val current = frame ?: return
+        if (presentation.mode != ReadingMode.CHARACTER || offset !in 1 until current.word.text.length) return
+        val text = current.word.text
+        var position = 0
+        while (position < offset) position = com.dpsmpx.dpreader.text.Graphemes.end(text, position)
+        if (position == offset) {
+            restoredMidWord = true
+            startCharacter(current, offset, now)
+        }
     }
 
     /** Re-present the current source position with a fresh interval and measurement. */
@@ -94,7 +132,8 @@ class Playback(
         fun preview(i: Int) = words[i].text.let { if (it.length <= 48) it else "…" }
         return buildList {
             for (i in maxOf(0, index - 3) until index) add(preview(i))
-            add("[" + current.displayText.let { if (it.length <= 48) it else "…" } + "]")
+            val shown = if (presentation.mode == ReadingMode.CHARACTER) current.word.text else current.displayText
+            add("[" + shown.let { if (it.length <= 48) it else "…" } + "]")
             for (i in after until minOf(words.size, after + 3)) add(preview(i))
         }.joinToString(" ")
     }
@@ -127,9 +166,13 @@ class Playback(
         val rate = ReadingSpeed.clamp(value)
         if (rate == wpm) return
         wpm = rate
-        val before = frame?.durationNanos ?: return
+        val current = frame ?: return
+        val before = current.durationNanos
         val left = if (state == State.PLAYING) (deadline - now).coerceIn(0L, before) else remaining
-        frame = presentation.frame(words, index, wpm)
+        frame = if (presentation.mode == ReadingMode.CHARACTER) {
+            presentation.character(current.word, current.cursor, ReadingSpeed.durationNanos(wpm),
+                current.characterOffset, current.characterDivisor)
+        } else presentation.frame(words, index, wpm)
         remaining = (left.toDouble() / before * frame!!.durationNanos).toLong()
         if (state == State.PLAYING) deadline = now + remaining
     }

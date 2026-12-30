@@ -57,16 +57,22 @@ class PresentationTest {
                 var now = 0L
                 var expected = 0
                 p.play(now)
+                val collected = StringBuilder()
                 while (p.state == Playback.State.PLAYING) {
                     val frame = p.frame!!
                     assertEquals(expected, frame.cursor.wordIndex)
+                    collected.append(frame.displayText)
+                    val complete = mode != ReadingMode.CHARACTER || collected.length >= words[expected].text.length
                     val end = expected + frame.wordCount
-                    assertEquals(words.subList(expected, end).joinToString(" ") { it.text }, frame.displayText)
+                    if (complete) {
+                        assertEquals(words.subList(expected, end).joinToString(" ") { it.text }, collected.toString())
+                        collected.clear()
+                    }
                     assertFalse(p.tick(now + frame.durationNanos - 1))
                     now += frame.durationNanos + 1_000_000_000L
                     assertTrue(p.tick(now))
                     assertFalse(p.tick(now))
-                    expected = end
+                    if (complete) expected = end
                 }
                 assertEquals(words.size, expected)
                 assertTrue(p.measuredWpm!! < rate)
