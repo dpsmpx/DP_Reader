@@ -77,8 +77,11 @@ class MainActivity : Activity() {
             if (player?.tick(now()) == true) {
                 checkpoint(false)
                 if (player?.state == Playback.State.PLAYING) renderFrame() else render()
+                schedule()
+            } else {
+                // Handler uses millisecond uptime. An early wakeup is not a new presentation.
+                player?.nextDelay(now())?.let { postTick(it, 1L) }
             }
-            schedule()
         }
     }
     private fun now() = SystemClock.elapsedRealtimeNanos()
@@ -539,6 +542,11 @@ class MainActivity : Activity() {
             }
         })
     }
+    private fun postTick(delayNanos: Long, minimumMillis: Long) {
+        val delayMillis = (delayNanos + 999_999L) / 1_000_000L
+        handler.postDelayed(tick, delayMillis.coerceAtLeast(minimumMillis))
+    }
+
     private fun cancelSchedule() {
         handler.removeCallbacks(tick)
         handler.removeCallbacks(drawTimeout)
@@ -560,7 +568,7 @@ class MainActivity : Activity() {
             val delay = p.nextDelay(drawn)
             if (delay != null) {
                 // Keep a late frame for at least one nominal 60 Hz refresh.
-                handler.postDelayed(tick, ((delay + 999_999) / 1_000_000).coerceAtLeast(17L))
+                postTick(delay, 17L)
                 drawObserver?.invoke(p.index, requested, drawn)
             }
         }
