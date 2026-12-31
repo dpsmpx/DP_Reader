@@ -3,11 +3,14 @@ package com.dpsmpx.dpreader
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.widget.Toast
+import java.util.concurrent.Executor
 import com.dpsmpx.dpreader.rsvp.Playback
 
 internal class LibraryDialogs(
     private val activity: Activity,
     private val places: ReadingPlaces,
+    private val worker: Executor,
     private val show: (AlertDialog) -> Unit
 ) {
     private fun list(title: Int, labels: List<String>, choose: (Int) -> Unit) =
@@ -50,8 +53,18 @@ internal class LibraryDialogs(
         else list(R.string.bookmarks, marks.map { "${it + 1}  ·  ${player.excerpt(it)}" }) { jump(marks[it]) }
         val action = if (index in marks) R.string.bookmark_remove else R.string.bookmark_add
         show(builder.setPositiveButton(action) { _, _ ->
-            places.toggle(key, index)
-            bookmarks(key, player, jump)
+            val saving = AlertDialog.Builder(activity).setMessage(R.string.bookmark_saving)
+                .setCancelable(false).create()
+            show(saving)
+            worker.execute {
+                val result = runCatching { places.toggle(key, index) }
+                activity.runOnUiThread {
+                    if (activity.isDestroyed || !saving.isShowing) return@runOnUiThread
+                    saving.dismiss()
+                    if (result.isSuccess) bookmarks(key, player, jump)
+                    else Toast.makeText(activity, R.string.library_error, Toast.LENGTH_LONG).show()
+                }
+            }
         }.create())
     }
 }

@@ -16,10 +16,11 @@ internal class ReadingPlaces(context: Context) {
     fun bookmarks(key: String) = prefs.getStringSet("marks_$key", emptySet()).orEmpty()
         .mapNotNull { it.toIntOrNull() }.filter { it >= 0 }.sorted()
 
+    /** Run on the worker. Acknowledge a manual change only once it is durable. */
     fun toggle(key: String, index: Int) {
         val marks = bookmarks(key).map { it.toString() }.toMutableSet()
         if (!marks.add(index.toString())) marks.remove(index.toString())
-        prefs.edit().putStringSet("marks_$key", marks).apply()
+        check(prefs.edit().putStringSet("marks_$key", marks).commit())
     }
 
     fun clear(key: String) {

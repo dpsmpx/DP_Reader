@@ -112,4 +112,5 @@
     <string name="discard_draft">Discard your unsaved edits and open another text?</string>
     <string name="library_open">Open</string>
     <string name="library_error">Could not update the library.</string>
+    <string name="bookmark_saving">Saving bookmarks…</string>
 </resources>

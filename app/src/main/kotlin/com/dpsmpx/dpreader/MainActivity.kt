@@ -42,7 +42,7 @@ class MainActivity : Activity() {
     private var documentKey: String? = null
     private var savedKey: String? = null
     private val places by lazy { ReadingPlaces(this) }
-    private val libraryUi by lazy { LibraryDialogs(this, places, ::showSettings) }
+    private val libraryUi by lazy { LibraryDialogs(this, places, worker, ::showSettings) }
     private var editorBase = ""
     private var editorMarkdown = false
     private data class Input(val text: String, val markdown: Boolean, val replaceEditor: Boolean,

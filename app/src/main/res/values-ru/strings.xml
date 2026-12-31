@@ -112,4 +112,5 @@
     <string name="discard_draft">Сбросить несохранённые правки и открыть другой текст?</string>
     <string name="library_open">Открыть</string>
     <string name="library_error">Не удалось обновить библиотеку.</string>
+    <string name="bookmark_saving">Сохранение закладок…</string>
 </resources>
