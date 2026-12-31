@@ -32,7 +32,6 @@
     <string name="next_sentence">След. предложение</string>
     <string name="previous_paragraph">Пред. абзац</string>
     <string name="next_paragraph">След. абзац</string>
-    <string name="source_title">Источник текста</string>
     <string name="seek_position">Позиция чтения</string>
     <string name="appearance">Внешний вид</string>
     <string name="preview_word">Чтение</string>
@@ -60,16 +59,16 @@
     <string name="measured_speed">В среднем · %1$d слов/мин</string>
     <string name="no_speed">В среднем · —</string>
     <string name="mode_character">Посимвольный</string>
-    <string name="mode_orp">Фиксированный фокус (ORP)</string>
+    <string name="mode_orp">Стрелка</string>
     <string name="character_description">По одной графеме за раз. Скорость считается по целым словам. Минимум 34 мс на графему может снизить средний темп.</string>
-    <string name="orp_description">Выделенная часть слова остаётся у центра, если слово помещается в одну строку.</string>
+    <string name="orp_description">Стрелка указывает на опорную букву. Слово выравнивается целиком.</string>
     <string name="reader_full">На весь экран</string>
     <string name="full_exit">Выйти</string>
     <string name="look_theme">Тема</string>
     <string name="look_font">Шрифт чтения</string>
     <string name="look_spacing">Межбуквенный интервал · %1$d%%</string>
-    <string name="look_focus">Выделять опорную букву в ORP</string>
-    <string name="look_color">Цвет фокуса #RRGGBB · пусто для цвета темы</string>
+    <string name="look_focus">Показывать стрелку под опорной буквой</string>
+    <string name="look_color">Цвет стрелки #RRGGBB · пусто для цвета темы</string>
     <string name="look_error">Введите шесть цифр HEX, например #008080</string>
     <string name="look_x">По горизонтали · %1$d%%</string>
     <string name="look_y">По вертикали · %1$d%%</string>
@@ -97,4 +96,8 @@
         <item>Быстрее / медленнее</item>
         <item>Только касание</item>
     </string-array>
+    <string name="jump_to">Перейти</string>
+    <string name="editor_open">Текст</string>
+    <string name="editor_close">Скрыть редактор</string>
+    <string name="type_sample">Aa</string>
 </resources>

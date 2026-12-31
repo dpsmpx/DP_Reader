@@ -32,7 +32,6 @@
     <string name="next_sentence">Next sentence</string>
     <string name="previous_paragraph">Previous paragraph</string>
     <string name="next_paragraph">Next paragraph</string>
-    <string name="source_title">Text source</string>
     <string name="seek_position">Reading position</string>
     <string name="appearance">Appearance</string>
     <string name="preview_word">Reading</string>
@@ -60,16 +59,16 @@
     <string name="measured_speed">Average · %1$d WPM</string>
     <string name="no_speed">Average · —</string>
     <string name="mode_character">Character</string>
-    <string name="mode_orp">Fixed focus (ORP)</string>
+    <string name="mode_orp">Reading guide</string>
     <string name="character_description">One grapheme at a time. Speed counts whole words. A minimum of 34 ms per grapheme can lower the average.</string>
-    <string name="orp_description">The highlighted part stays near the center when the word fits on one line.</string>
+    <string name="orp_description">An arrow appears below the guide letter. The whole word stays centered.</string>
     <string name="reader_full">Full screen</string>
     <string name="full_exit">Exit</string>
     <string name="look_theme">Theme</string>
     <string name="look_font">Reading font</string>
     <string name="look_spacing">Letter spacing · %1$d%%</string>
-    <string name="look_focus">Highlight the focus in ORP</string>
-    <string name="look_color">Focus color #RRGGBB · blank for theme</string>
+    <string name="look_focus">Show the arrow under the guide letter</string>
+    <string name="look_color">Arrow color #RRGGBB · blank for theme</string>
     <string name="look_error">Enter six hex digits, e.g. #008080</string>
     <string name="look_x">Horizontal position · %1$d%%</string>
     <string name="look_y">Vertical position · %1$d%%</string>
@@ -97,4 +96,8 @@
         <item>Faster / slower</item>
         <item>Tap only</item>
     </string-array>
+    <string name="jump_to">Jump to</string>
+    <string name="editor_open">Text</string>
+    <string name="editor_close">Hide editor</string>
+    <string name="type_sample">Aa</string>
 </resources>

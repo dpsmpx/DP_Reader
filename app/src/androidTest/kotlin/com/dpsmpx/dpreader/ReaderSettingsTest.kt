@@ -54,6 +54,188 @@ class ReaderSettingsTest {
         fail("Timed out waiting for $word")
     }
 
+    @Test fun fittedWordRestoresSizeAndPreservesFocus() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val view = ReaderWordView(context)
+            view.preferredSizeSp = 48
+            view.letterSpacing = 0.06f
+            view.typeface = context.resources.getFont(R.font.roboto_slab)
+            val pad = 12
+            view.setPadding(pad, pad, pad, pad)
+            fun show(value: String, width: Int) {
+                val player = com.dpsmpx.dpreader.rsvp.Playback(
+                    com.dpsmpx.dpreader.text.WordIndex.build(value),
+                    presentation = com.dpsmpx.dpreader.rsvp.Presentation(com.dpsmpx.dpreader.rsvp.ReadingMode.ORP)
+                )
+                view.display(player.frame)
+                view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                view.layout(0, 0, width, view.measuredHeight)
+                assertEquals(value, view.text.toString())
+                assertEquals(player.frame!!.focus, view.marker)
+                assertEquals(value.length, view.layout.getLineEnd(view.lineCount - 1))
+            }
+            show("Я", 1000)
+            val preferred = view.textSize
+            val wide = (preferred * 5).toInt() + pad * 2
+            view.focusColor = android.graphics.Color.MAGENTA
+            show("перемещение", wide)
+            val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height,
+                android.graphics.Bitmap.Config.ARGB_8888)
+            view.draw(android.graphics.Canvas(bitmap))
+            val range = view.marker!!
+            val x = view.paddingLeft + (view.layout.getPrimaryHorizontal(range.start) +
+                view.layout.getPrimaryHorizontal(range.endExclusive)) / 2f
+            val base = view.totalPaddingTop + view.layout.getLineBaseline(0)
+            val column = x.toInt()
+            assertTrue((base until bitmap.height).any {
+                bitmap.getPixel(column, it) == android.graphics.Color.MAGENTA
+            })
+            assertFalse((0 until base).any {
+                bitmap.getPixel(column, it) == android.graphics.Color.MAGENTA
+            })
+            bitmap.recycle()
+            assertTrue(view.textSize < preferred)
+            assertEquals(1, view.lineCount)
+            assertTrue(view.layout.getLineWidth(0) <= wide - pad * 2)
+            show("я́".repeat(300), wide)
+            assertTrue(view.lineCount > 1)
+            assertTrue(view.measuredHeight >= view.layout.height + 2 * pad)
+            show("Я", wide)
+            assertEquals(preferred, view.textSize, 0.01f)
+        }
+    }
+
+    @Test fun readerLayoutAndEditor() {
+        val prefs = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
+        val store = SessionStore(context)
+        val previous = prefs.all
+        val saved = store.read()
+        val key = store.write("Read at your own pace and enjoy every single page.", false)
+        val theme = if (android.os.Build.VERSION.SDK_INT >= 30) 2 else 1
+        prefs.edit().putBoolean("introduced", true).putString("cursor_key", key)
+            .putInt("cursor_index", 7).putString("reading_mode", "ORP").putInt("theme", theme)
+            .putBoolean("highlight", true).putInt("wpm", 150).commit()
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                waitForWord(scenario, "every")
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                scenario.onActivity {
+                    val decor = it.window.decorView
+                    val image = android.graphics.Bitmap.createBitmap(decor.width, decor.height,
+                        android.graphics.Bitmap.Config.ARGB_8888)
+                    decor.draw(android.graphics.Canvas(image))
+                    context.openFileOutput("reader-qa.png", Context.MODE_PRIVATE).use { output ->
+                        assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output))
+                    }
+                    image.recycle()
+                    val source = it.findViewById<EditText>(R.id.reader_source)
+                    val toggle = it.findViewById<Button>(R.id.reader_editor_toggle)
+                    assertFalse(source.isShown)
+                    toggle.performClick()
+                    assertTrue(source.isShown)
+                    source.setText("draft")
+                    toggle.performClick()
+                    assertFalse(source.isShown)
+                    assertEquals("draft", source.text.toString())
+                    it.findViewById<Button>(R.id.reader_jump).performClick()
+                    assertTrue(it.settingsDialog!!.isShowing)
+                    it.settingsDialog!!.dismiss()
+                }
+            }
+        } finally {
+            restore(saved, previous)
+        }
+    }
+
+    @Test fun hiddenFieldPausesAndFullscreenUsesItsOwnDraw() {
+        val prefs = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
+        val store = SessionStore(context)
+        val previous = prefs.all
+        val saved = store.read()
+        val key = store.write("first second third", false)
+        prefs.edit().putBoolean("introduced", true).putString("cursor_key", key)
+            .putInt("cursor_index", 0).putString("reading_mode", "CLASSIC").putInt("wpm", 1000).commit()
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                waitForWord(scenario, "first")
+                scenario.onActivity {
+                    it.findViewById<View>(R.id.reader_word).visibility = View.INVISIBLE
+                    it.findViewById<Button>(R.id.reader_play).performClick()
+                }
+                val deadline = SystemClock.elapsedRealtime() + 10_000
+                var paused = false
+                while (!paused && SystemClock.elapsedRealtime() < deadline) {
+                    SystemClock.sleep(100)
+                    scenario.onActivity {
+                        paused = it.findViewById<Button>(R.id.reader_play).text == it.getString(R.string.play)
+                    }
+                }
+                assertTrue(paused)
+                val complete = java.util.concurrent.CountDownLatch(3)
+                val indices = mutableListOf<Int>()
+                scenario.onActivity {
+                    assertEquals("first", it.findViewById<TextView>(R.id.reader_word).text.toString())
+                    it.findViewById<Button>(R.id.reader_full).performClick()
+                    it.drawObserver = { index, _, _ -> indices.add(index); complete.countDown() }
+                    it.fullscreen!!.findViewById<Button>(R.id.full_play).performClick()
+                }
+                assertTrue(complete.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                scenario.onActivity { it.drawObserver = null }
+                assertEquals(listOf(0, 1, 2), indices)
+            }
+        } finally {
+            restore(saved, previous)
+        }
+    }
+
+    @Test fun drawIntervalsUnderLoad() {
+        val prefs = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
+        val store = SessionStore(context)
+        val previous = prefs.all
+        val saved = store.read()
+        val count = 41
+        val key = store.write("тест ".repeat(count), false)
+        prefs.edit().putBoolean("introduced", true).putString("cursor_key", key)
+            .putInt("cursor_index", 0).putString("reading_mode", "CLASSIC").putInt("wpm", 2000).commit()
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                waitForWord(scenario, "тест")
+                val complete = java.util.concurrent.CountDownLatch(count)
+                val indices = mutableListOf<Int>()
+                val times = mutableListOf<Long>()
+                val latency = mutableListOf<Long>()
+                scenario.onActivity { activity ->
+                    activity.drawObserver = { index, requested, drawn ->
+                        indices.add(index)
+                        times.add(drawn)
+                        latency.add(drawn - requested)
+                        complete.countDown()
+                    }
+                    activity.findViewById<Button>(R.id.reader_play).performClick()
+                    // Hold the UI thread across multiple deadlines before the first draw.
+                    SystemClock.sleep(120)
+                }
+                assertTrue(complete.await(30, java.util.concurrent.TimeUnit.SECONDS))
+                scenario.onActivity { it.drawObserver = null }
+                assertEquals((0 until count).toList(), indices)
+                assertTrue(latency.first() >= 100_000_000L)
+                val period = 30_000_000L
+                val intervals = times.zipWithNext { a, b -> b - a }
+                assertTrue(intervals.all { it > 0 })
+                val jitter = intervals.map { kotlin.math.abs(it - period) }.sorted()
+                val elapsed = times.last() - times.first()
+                android.util.Log.i("DPReaderQA", "draw samples=${intervals.size} targetMs=30 " +
+                    "firstDelayUs=${latency.first()/1000} drawDelayP95Us=${latency.sorted()[38]/1000} " +
+                    "jitterP50Us=${jitter[19]/1000} jitterP95Us=${jitter[37]/1000} " +
+                    "driftUs=${(elapsed - period * intervals.size)/1000} " +
+                    "drawWpm=${60_000_000_000L * intervals.size / elapsed}")
+            }
+        } finally {
+            restore(saved, previous)
+        }
+    }
+
     @Test fun appearancePreviewValidationThemeAndLargeDraft() {
         val prefs = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
         val store = SessionStore(context)
@@ -98,9 +280,8 @@ class ReaderSettingsTest {
                     assertTrue(word.paint.hasGlyph("Я"))
                     assertEquals(3, prefs.getInt("theme", -1))
                     assertEquals(1, prefs.getInt("swipe", -1))
-                    val text = word.text as android.text.Spanned
-                    val span = text.getSpans(0, text.length, android.text.style.ForegroundColorSpan::class.java).single()
-                    assertEquals(android.graphics.Color.parseColor("#0088FF"), span.foregroundColor)
+                    assertEquals(android.graphics.Color.parseColor("#0088FF"), (word as ReaderWordView).focusColor)
+                    assertNotNull(word.marker)
                     assertEquals(draft, it.findViewById<EditText>(R.id.reader_source).text.toString())
                     it.findViewById<Button>(R.id.reader_appearance).performClick()
                     val dialog = it.settingsDialog!!
@@ -138,9 +319,9 @@ class ReaderSettingsTest {
                 }
                 waitForWord(scenario, "а́бвг")
                 scenario.onActivity {
-                    val text = it.findViewById<TextView>(R.id.reader_word).text as android.text.Spanned
-                    val span = text.getSpans(0, text.length, android.text.style.ForegroundColorSpan::class.java).single()
-                    assertEquals(2, text.getSpanStart(span))
+                    val reader = it.findViewById<ReaderWordView>(R.id.reader_word)
+                    val text = reader.text
+                    assertEquals(2, reader.marker!!.start)
                     it.findViewById<Button>(R.id.reader_full).performClick()
                     val full = it.fullscreen!!
                     val word = full.findViewById<TextView>(R.id.full_word)

@@ -17,16 +17,22 @@ internal class FullscreenReader(
     swipe: (Int) -> Unit,
     reposition: (Int, Int) -> Unit
 ) : Dialog(activity, look.style) {
-    private val word = ReaderWordView(context)
+    private val ui = ReaderStyle(context)
+    val word = ReaderWordView(context)
+    private val viewport = ScrollView(context).apply {
+        isFillViewport = true
+        addView(word, FrameLayout.LayoutParams(-1, -2))
+    }
     private var playing = false
     private var positionLabel: CharSequence = ""
     private val progress = TextView(context)
     private val move = ToggleButton(context)
     private val controls = LinearLayout(context)
     private fun button(label: Int, action: () -> Unit) = Button(context).apply {
+        ui.style(this, primary = label == R.string.play)
         setText(label)
         setOnClickListener { action() }
-        controls.addView(this, LinearLayout.LayoutParams(0, -2, 1f))
+        controls.addView(this, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(ui.dp(4), 0, ui.dp(4), 0) })
     }
     private val previous = button(R.string.previous) { seek(-1) }
     private val play = button(R.string.play, toggle)
@@ -37,6 +43,8 @@ internal class FullscreenReader(
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
+            setBackgroundColor(ui.background)
+            setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(16))
             gravity = Gravity.CENTER_HORIZONTAL
         }
         val gestures = CheckBox(context).apply {
@@ -55,6 +63,7 @@ internal class FullscreenReader(
         move.text = move.textOn
         top.addView(move)
         top.addView(Button(context).apply {
+            ui.style(this, quiet = true)
             id = R.id.full_exit
             setText(R.string.full_exit)
             setOnClickListener { dismiss() }
@@ -115,8 +124,10 @@ internal class FullscreenReader(
             }
             true
         }
-        panel.addView(word, LinearLayout.LayoutParams(-1, 0, 1f))
+        panel.addView(viewport, LinearLayout.LayoutParams(-1, 0, 1f))
         progress.gravity = Gravity.CENTER
+        progress.setTextColor(ui.muted)
+        progress.setPadding(0, ui.dp(12), 0, ui.dp(16))
         panel.addView(progress)
         play.id = R.id.full_play
         panel.addView(controls)
@@ -141,6 +152,7 @@ internal class FullscreenReader(
     }
 
     fun display(player: Playback, position: CharSequence) {
+        if (word.text.toString() != player.frame?.displayText) viewport.scrollTo(0, 0)
         word.display(player.frame)
         playing = player.state == Playback.State.PLAYING
         if (playing) move.isChecked = false

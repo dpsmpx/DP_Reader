@@ -101,6 +101,7 @@ jobs:
           name: device-api-${{ matrix.api }}-${{ github.sha }}
           path: |
             device-result.txt
+            reader-qa.png
             device-metrics.txt
             device-crash.txt
             recovery-seed.txt

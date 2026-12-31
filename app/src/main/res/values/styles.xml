@@ -1,13 +1,20 @@
 <resources>
     <style name="ReaderLight" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">#176B63</item>
+        <item name="android:colorAccent">#896000</item>
+        <item name="android:windowBackground">#F5F4EE</item>
+        <item name="android:colorBackground">#F5F4EE</item>
+        <item name="android:navigationBarColor">#282923</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#FAFAFA</item>
+        <item name="android:statusBarColor">#F5F4EE</item>
     </style>
     <style name="ReaderDark" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:colorAccent">#80CBC4</item>
+        <item name="android:colorAccent">#F3C54C</item>
+        <item name="android:windowBackground">#202225</item>
+        <item name="android:colorBackground">#202225</item>
+        <item name="android:navigationBarColor">#202225</item>
         <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:statusBarColor">#202225</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
     <style name="ReaderBlack" parent="ReaderDark">

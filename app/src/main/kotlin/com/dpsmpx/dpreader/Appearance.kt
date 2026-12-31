@@ -44,7 +44,7 @@ internal data class Appearance(
     }
 
     fun applyTo(view: ReaderWordView) {
-        view.textSize = size.toFloat()
+        view.preferredSizeSp = size
         view.typeface = when (font) {
             1 -> view.resources.getFont(R.font.roboto)
             2 -> view.resources.getFont(R.font.roboto_slab)
