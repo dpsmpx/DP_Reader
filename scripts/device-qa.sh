@@ -11,8 +11,8 @@ adb install -t qa/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.
 runner=com.dpsmpx.dpreader.test/androidx.test.runner.AndroidJUnitRunner
 recovery=com.dpsmpx.dpreader.ProcessRecoveryTest
 adb shell am instrument -w -r -e notClass "$recovery" "$runner" | tee device-result.txt
-grep -Eq '^OK \([1-9][0-9]* tests?\)' device-result.txt
 adb exec-out run-as com.dpsmpx.dpreader cat files/reader-qa.png > reader-qa.png
+grep -Eq '^OK \([1-9][0-9]* tests?\)' device-result.txt
 test -s reader-qa.png
 adb shell am instrument -w -r -e class "${recovery}#seed" -e recoveryPhase seed "$runner" | tee recovery-seed.txt
 grep -Eq '^OK \(1 test\)' recovery-seed.txt

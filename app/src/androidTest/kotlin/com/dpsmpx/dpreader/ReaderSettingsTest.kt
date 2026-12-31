@@ -57,6 +57,8 @@ class ReaderSettingsTest {
     @Test fun fittedWordRestoresSizeAndPreservesFocus() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val view = ReaderWordView(context)
+            view.layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
             view.preferredSizeSp = 48
             view.letterSpacing = 0.06f
             view.typeface = context.resources.getFont(R.font.roboto_slab)
