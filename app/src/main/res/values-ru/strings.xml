@@ -101,4 +101,15 @@
     <string name="editor_open">Текст</string>
     <string name="editor_close">Скрыть редактор</string>
     <string name="type_sample">Aa</string>
+    <string name="library">Библиотека</string>
+    <string name="library_empty">Загрузите текст или откройте файл TXT или Markdown. Он появится здесь.</string>
+    <string name="library_remove">Удалить</string>
+    <string name="library_confirm">Удалить эту копию, позицию чтения и закладки? Исходный файл останется на устройстве.</string>
+    <string name="bookmarks">Закладки</string>
+    <string name="bookmarks_empty">Сохраните текущее слово, чтобы вернуться к нему позже.</string>
+    <string name="bookmark_add">Добавить закладку</string>
+    <string name="bookmark_remove">Убрать закладку</string>
+    <string name="discard_draft">Сбросить несохранённые правки и открыть другой текст?</string>
+    <string name="library_open">Открыть</string>
+    <string name="library_error">Не удалось обновить библиотеку.</string>
 </resources>

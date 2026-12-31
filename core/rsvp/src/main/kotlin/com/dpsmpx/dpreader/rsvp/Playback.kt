@@ -125,6 +125,14 @@ class Playback(
         seek(index, now)
     }
 
+    /** A short label for a saved word, without changing the current frame. */
+    fun excerpt(start: Int): String {
+        require(start in words.indices)
+        return (start until minOf(start + 5, size)).joinToString(" ") { i ->
+            words[i].text.let { if (it.length <= 48) it else "…" }
+        }
+    }
+
     /** A bounded preview of the accepted text, never the editable draft. */
     fun context(): String {
         val current = frame ?: return ""

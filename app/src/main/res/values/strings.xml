@@ -101,4 +101,15 @@
     <string name="editor_open">Text</string>
     <string name="editor_close">Hide editor</string>
     <string name="type_sample">Aa</string>
+    <string name="library">Library</string>
+    <string name="library_empty">Load text or open a TXT or Markdown file to save it here.</string>
+    <string name="library_remove">Remove</string>
+    <string name="library_confirm">Remove this copy, its position and bookmarks? The original file will stay on your device.</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="bookmarks_empty">Save the current word to return to it later.</string>
+    <string name="bookmark_add">Add bookmark</string>
+    <string name="bookmark_remove">Remove bookmark</string>
+    <string name="discard_draft">Discard your unsaved edits and open another text?</string>
+    <string name="library_open">Open</string>
+    <string name="library_error">Could not update the library.</string>
 </resources>

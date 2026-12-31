@@ -9,8 +9,8 @@ android {
         applicationId = "com.dpsmpx.dpreader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.2.0-dev.5"
+        versionCode = 13
+        versionName = "0.3.0-dev.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val releaseStore = System.getenv("DP_RELEASE_KEYSTORE")

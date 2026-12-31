@@ -7,6 +7,16 @@ import org.junit.Test
 
 class PlaybackTest {
     private fun player() = Playback((0..2).map { Word("w" + it, SourceRange(it, it+1)) })
+    @Test fun bookmarkExcerptIsBoundedAndDoesNotSeek() {
+        val p = Playback(WordIndex.build("один два три четыре пять шесть семь " + "x".repeat(200)))
+        p.seek(3, 0)
+        val frame = p.frame
+        assertEquals("два три четыре пять шесть", p.excerpt(1))
+        assertEquals("семь …", p.excerpt(6))
+        assertSame(frame, p.frame)
+        assertEquals(3, p.index)
+    }
+
     @Test fun defaultAndLimits() {
         assertEquals(400_000_000L, ReadingSpeed.durationNanos(150))
         assertEquals(2_000_000_000L, ReadingSpeed.durationNanos(30))

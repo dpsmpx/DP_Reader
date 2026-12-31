@@ -97,6 +97,10 @@ class ProcessRecoveryTest {
             }
         }
         assertEquals(1, prefs().getInt("cursor_index", -1))
+        val key = SessionStore(context).read()!!.key
+        val places = ReadingPlaces(context)
+        if (1 !in places.bookmarks(key)) places.toggle(key, 1)
+        assertEquals(1, places.index(key))
         assertTrue(marker.edit().putInt("pid", Process.myPid()).commit())
         Log.i("DPReaderQA", "recovery-seed-ok pid=" + Process.myPid())
     }
@@ -105,6 +109,11 @@ class ProcessRecoveryTest {
         val oldPid = marker.getInt("pid", -1)
         assertTrue(oldPid > 0)
         assertNotEquals(oldPid, Process.myPid())
+        val store = SessionStore(context)
+        val key = store.read()!!.key
+        assertTrue(store.entries().any { it.key == key && it.words == 3 })
+        assertTrue(1 in ReadingPlaces(context).bookmarks(key))
+        assertEquals(1, ReadingPlaces(context).index(key))
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             await(scenario) { ready(it) && word(it) == "second" }
             scenario.onActivity {

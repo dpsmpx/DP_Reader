@@ -40,6 +40,13 @@ class MainActivity : Activity() {
     private lateinit var exitDemo: Button
     private lateinit var sessions: SessionStore
     private var documentKey: String? = null
+    private var savedKey: String? = null
+    private val places by lazy { ReadingPlaces(this) }
+    private val libraryUi by lazy { LibraryDialogs(this, places, ::showSettings) }
+    private var editorBase = ""
+    private var editorMarkdown = false
+    private data class Input(val text: String, val markdown: Boolean, val replaceEditor: Boolean,
+                             val name: String = "", val saved: SessionStore.Document? = null)
     private var lastCheckpoint = 0L
     private var largeDocument = false
     private lateinit var appearance: Appearance
@@ -137,6 +144,23 @@ class MainActivity : Activity() {
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_mark, 0, 0, 0)
             if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
         }, LinearLayout.LayoutParams(0, -2, 1f))
+        fun headerIcon(key: Int, label: Int, icon: Int, action: () -> Unit) {
+            header.addView(button(label, quiet = true, action = action).apply {
+                id = key
+                contentDescription = text
+                tooltipText = text
+                text = null
+                setPadding(dp(13), 0, dp(13), 0)
+                setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+            }, LinearLayout.LayoutParams(dp(48), -2))
+        }
+        headerIcon(R.id.reader_library, R.string.library, R.drawable.ic_library) { library() }
+        headerIcon(R.id.reader_bookmarks, R.string.bookmarks, R.drawable.ic_bookmark) {
+            pause()
+            val key = savedKey ?: return@headerIcon
+            val current = sessionPlayer ?: return@headerIcon
+            libraryUi.bookmarks(key, current) { seekTo(it); scroll.scrollTo(0, 0) }
+        }
         header.addView(button(R.string.type_sample, quiet = true) { appearanceSettings() }.apply {
             id = R.id.reader_appearance
             textSize = 19f
@@ -329,6 +353,43 @@ class MainActivity : Activity() {
         demoPlayer = null
         render()
     }
+    private fun library(remove: String? = null) {
+        if (loading || demoPlayer != null) return
+        pause()
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.library).setMessage(R.string.loading).create()
+        showSettings(dialog)
+        worker.execute {
+            val result = runCatching {
+                if (remove != null) {
+                    sessions.removeInactive(remove)
+                    places.clear(remove)
+                }
+                sessions.entries()
+            }
+            handler.post {
+                if (isDestroyed || !dialog.isShowing || settingsDialog !== dialog) return@post
+                dialog.dismiss()
+                result.onSuccess { libraryUi.library(it, savedKey, ::openSaved) { key -> library(key) } }
+                    .onFailure { Toast.makeText(this, R.string.library_error, Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
+    private fun openSaved(id: String) {
+        if (id == savedKey) {
+            scroll.scrollTo(0, 0)
+            return
+        }
+        fun open() = loadAsync {
+            val doc = sessions.open(id)
+            Input(doc.text, doc.markdown, true, saved = doc)
+        }
+        if (editorMarkdown == markdown.isChecked && editorBase.contentEquals(source.text)) open()
+        else showSettings(AlertDialog.Builder(this).setMessage(R.string.discard_draft)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.library_open) { _, _ -> open() }.create())
+    }
+
     private fun openFile() {
         pause()
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -350,23 +411,23 @@ class MainActivity : Activity() {
             }.orEmpty()
             val isMd = ImportFormat.isMarkdown(name, contentResolver.getType(uri))
             val text = contentResolver.openInputStream(uri)?.use { TextInput.readUtf8(it) } ?: error("No stream")
-            Triple(text, isMd, true)
+            Input(text, isMd, true, name)
         }
     }
     private fun loadEditor() {
         val text = source.text.toString()
         if (text.isBlank()) { status.setText(if (largeDocument) R.string.large_loaded else R.string.empty); render(); scroll.scrollTo(0, 0); return }
         val md = markdown.isChecked
-        loadAsync { Triple(text, md, false) }
+        loadAsync { Input(text, md, false) }
     }
     private fun restoreSession() {
         val demo = getString(R.string.demo)
         loadAsync(restore = true) {
             val saved = sessions.read()
-            if (saved == null) Triple(demo, false, false) else Triple(saved.text, saved.markdown, true)
+            if (saved == null) Input(demo, false, false) else Input(saved.text, saved.markdown, true, saved = saved)
         }
     }
-    private fun loadAsync(restore: Boolean = false, input: () -> Triple<String, Boolean, Boolean>) {
+    private fun loadAsync(restore: Boolean = false, input: () -> Input) {
         if (loading || demoPlayer != null) return
         pause()
         val request = ++generation
@@ -376,33 +437,45 @@ class MainActivity : Activity() {
         pending?.cancel(true)
         pending = worker.submit {
             val result = runCatching {
-                val (raw, md, imported) = input()
+                val (raw, md, imported, name, saved) = input()
                 val text = raw.removePrefix("\uFEFF")
                 val tokens = WordIndex.build(text, md)
                 require(tokens.isNotEmpty()) { "No readable words" }
-                val key = if (restore) SessionStore.key(text.toByteArray(Charsets.UTF_8), md) else sessions.write(text, md)
-                Triple(text, md, tokens) to (imported to key)
+                val key = when {
+                    saved != null -> {
+                        if (restore) sessions.migrate(saved, tokens.size) else sessions.activate(saved.key)
+                        saved.key
+                    }
+                    restore -> SessionStore.key(text.toByteArray(Charsets.UTF_8), md)
+                    else -> sessions.write(text, md, name, tokens.size)
+                }
+                Triple(text, md, tokens) to Triple(imported, key, saved != null)
             }
             handler.post {
                 if (isDestroyed || request != generation) return@post
                 loading = false
                 result.onSuccess { (payload, metadata) ->
-                    val (imported, key) = metadata
+                    val (imported, key, fromLibrary) = metadata
                     val (text, md, tokens) = payload
                     largeDocument = text.length > 64_000
                     if (imported) {
                         source.setText(if (!largeDocument) text else "")
                         markdown.isChecked = md
                     }
+                    editorBase = if (largeDocument && imported) "" else text
+                    editorMarkdown = md
                     if (restore) {
                         restoredDraft?.let { source.setText(it); markdown.isChecked = restoredMarkdown }
                         restoredDraft = null
                     }
                     documentKey = key
+                    savedKey = key.takeIf { !restore || fromLibrary }
                     sessionPlayer = Playback(tokens, wpm, modes.presentation)
                     val prefs = getPreferences(MODE_PRIVATE)
                     if (restore && prefs.getString("cursor_key", null) == key) {
                         player?.restore(prefs.getInt("cursor_index", 0), prefs.getInt("character_offset", 0), now())
+                    } else if (fromLibrary || !restore) {
+                        player?.restore(places.index(key), places.offset(key), now())
                     }
                     checkpoint(true)
                     status.setText(if (largeDocument) R.string.large_loaded else R.string.ready)
@@ -583,6 +656,7 @@ class MainActivity : Activity() {
         val t = now()
         if (!force && t - lastCheckpoint < 2_000_000_000L && p.state != Playback.State.FINISHED) return
         lastCheckpoint = t
+        if (savedKey == key) places.save(key, p.index, p.frame?.characterOffset ?: 0)
         getPreferences(MODE_PRIVATE).edit().putString("cursor_key", key).putInt("cursor_index", p.index)
             .putInt("character_offset", p.frame?.characterOffset ?: 0).apply()
     }
@@ -629,6 +703,8 @@ class MainActivity : Activity() {
         val editing = !loading && demoPlayer == null
         exitDemo.visibility = if (demoPlayer != null) View.VISIBLE else View.GONE
         status.visibility = if (demoPlayer != null || status.text == getString(R.string.ready)) View.GONE else View.VISIBLE
+        findViewById<Button>(R.id.reader_library).isEnabled = editing
+        findViewById<Button>(R.id.reader_bookmarks).isEnabled = editing && savedKey != null
         loadButton.isEnabled = editing
         openButton.isEnabled = editing
         helpButton.isEnabled = editing
