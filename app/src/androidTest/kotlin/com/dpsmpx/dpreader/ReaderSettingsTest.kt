@@ -127,7 +127,8 @@ class ReaderSettingsTest {
                     while (!ready && SystemClock.elapsedRealtime() < deadline) {
                         scenario.onActivity {
                             val view = if (full) it.fullscreen!!.word else it.findViewById<ReaderWordView>(R.id.reader_word)
-                            ready = view.isLaidOut && !view.isLayoutRequested && view.layout != null
+                            ready = view.hasWindowFocus() && view.isLaidOut && !view.isLayoutRequested &&
+                                view.layout != null
                         }
                         if (!ready) SystemClock.sleep(30)
                     }

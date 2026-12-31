@@ -42,7 +42,7 @@ internal class FullscreenReader(
         val prefs = activity.getPreferences(Activity.MODE_PRIVATE)
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            fitsSystemWindows = true
+            fitsSystemWindows = Build.VERSION.SDK_INT < 30
             setBackgroundColor(ui.background)
             setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(16))
             gravity = Gravity.CENTER_HORIZONTAL
@@ -132,6 +132,16 @@ internal class FullscreenReader(
         play.id = R.id.full_play
         next.id = R.id.full_next
         panel.addView(controls)
+        if (Build.VERSION.SDK_INT >= 30) {
+            // Transient system bars overlay the reader. Only permanent cutouts change its bounds.
+            window!!.setDecorFitsSystemWindows(false)
+            panel.setOnApplyWindowInsetsListener { view, insets ->
+                val safe = insets.getInsetsIgnoringVisibility(WindowInsets.Type.displayCutout())
+                view.setPadding(ui.dp(8) + safe.left, ui.dp(8) + safe.top,
+                    ui.dp(8) + safe.right, ui.dp(16) + safe.bottom)
+                insets
+            }
+        }
         setContentView(panel)
         window!!.setLayout(-1, -1)
     }
