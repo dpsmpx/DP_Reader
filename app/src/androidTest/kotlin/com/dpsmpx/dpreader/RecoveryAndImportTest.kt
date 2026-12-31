@@ -59,7 +59,18 @@ class ImportDeviceTest {
                     assertEquals(key, store.read()!!.key)
                     scenario.onActivity { assertEquals("old", word(it)) }
                 }
-                scenario.onActivity { it.onActivityResult(42, Activity.RESULT_OK, result("valid.txt")) }
+                scenario.onActivity {
+                    it.findViewById<EditText>(R.id.reader_source).setText("unsaved")
+                    it.onActivityResult(42, Activity.RESULT_OK, result("valid.txt"))
+                    it.settingsDialog!!.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick()
+                }
+                await(scenario) { it.settingsDialog == null }
+                scenario.onActivity {
+                    assertEquals("unsaved", it.findViewById<EditText>(R.id.reader_source).text.toString())
+                    assertEquals("old", word(it))
+                    it.onActivityResult(42, Activity.RESULT_OK, result("valid.txt"))
+                    it.settingsDialog!!.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+                }
                 await(scenario) { ready(it) && word(it) == "Привет" }
                 assertFalse(store.read()!!.markdown)
                 assertEquals("Привет мир", store.read()!!.text)

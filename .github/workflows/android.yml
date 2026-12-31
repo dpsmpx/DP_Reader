@@ -102,6 +102,7 @@ jobs:
           path: |
             device-result.txt
             reader-qa.png
+            library-qa.png
             device-metrics.txt
             device-crash.txt
             recovery-seed.txt

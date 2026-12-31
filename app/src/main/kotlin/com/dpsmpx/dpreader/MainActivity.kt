@@ -41,6 +41,8 @@ class MainActivity : Activity() {
     private lateinit var sessions: SessionStore
     private var documentKey: String? = null
     private var savedKey: String? = null
+    private var deletingCurrent = false
+    private var pendingFile: android.net.Uri? = null
     private val places by lazy { ReadingPlaces(this) }
     private val libraryUi by lazy { LibraryDialogs(this, places, worker, ::showSettings) }
     private var editorBase = ""
@@ -353,26 +355,60 @@ class MainActivity : Activity() {
         demoPlayer = null
         render()
     }
-    private fun library(remove: String? = null) {
+    private fun hasDraft() = editorMarkdown != markdown.isChecked || !editorBase.contentEquals(source.text)
+
+    private fun library(remove: String? = null, rename: Pair<String, String>? = null) {
         if (loading || demoPlayer != null) return
         pause()
-        val dialog = AlertDialog.Builder(this).setTitle(R.string.library).setMessage(R.string.loading).create()
+        val removingCurrent = remove != null && remove == savedKey
+        val changing = remove != null || rename != null
+        deletingCurrent = removingCurrent
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.library).setMessage(R.string.loading)
+            .setCancelable(!changing).create()
         showSettings(dialog)
         worker.execute {
+            var cleared = true
             val result = runCatching {
                 if (remove != null) {
-                    sessions.removeInactive(remove)
-                    places.clear(remove)
+                    sessions.remove(remove, removingCurrent)
+                    cleared = places.clear(remove)
                 }
-                sessions.entries()
+                if (rename != null) sessions.rename(rename.first, rename.second)
+                if (removingCurrent) emptyList() else sessions.entries()
             }
             handler.post {
+                deletingCurrent = false
                 if (isDestroyed || !dialog.isShowing || settingsDialog !== dialog) return@post
                 dialog.dismiss()
-                result.onSuccess { libraryUi.library(it, savedKey, ::openSaved) { key -> library(key) } }
-                    .onFailure { Toast.makeText(this, R.string.library_error, Toast.LENGTH_LONG).show() }
+                result.onSuccess { entries ->
+                    if (!cleared) Toast.makeText(this, R.string.library_error, Toast.LENGTH_LONG).show()
+                    if (removingCurrent) {
+                        if (!hasDraft()) {
+                            source.setText(R.string.demo)
+                            markdown.isChecked = false
+                        }
+                        sessionPlayer = null
+                        documentKey = null
+                        savedKey = null
+                        getPreferences(MODE_PRIVATE).edit().remove("cursor_key").remove("cursor_index")
+                            .remove("character_offset").apply()
+                        scroll.scrollTo(0, 0)
+                        restoreSession()
+                    } else {
+                        libraryUi.library(entries, savedKey, ::openSaved,
+                            { key -> library(remove = key) },
+                            { key, title -> library(rename = key to title) })
+                    }
+                }.onFailure { Toast.makeText(this, R.string.library_error, Toast.LENGTH_LONG).show() }
             }
         }
+    }
+
+    private fun confirmReplacement(open: () -> Unit) {
+        if (!hasDraft()) open()
+        else showSettings(AlertDialog.Builder(this).setMessage(R.string.discard_draft)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.library_open) { _, _ -> open() }.create())
     }
 
     private fun openSaved(id: String) {
@@ -384,10 +420,7 @@ class MainActivity : Activity() {
             val doc = sessions.open(id)
             Input(doc.text, doc.markdown, true, saved = doc)
         }
-        if (editorMarkdown == markdown.isChecked && editorBase.contentEquals(source.text)) open()
-        else showSettings(AlertDialog.Builder(this).setMessage(R.string.discard_draft)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.library_open) { _, _ -> open() }.create())
+        confirmReplacement(::open)
     }
 
     private fun openFile() {
@@ -404,6 +437,11 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != 42 || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
+        // A picker can return while the recreated activity is still restoring its editor.
+        if (loading) pendingFile = uri else confirmReplacement { importFile(uri) }
+    }
+
+    private fun importFile(uri: android.net.Uri) {
         loadAsync {
             require(uri.scheme == "content") { "Unsupported URI scheme" }
             val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -493,7 +531,10 @@ class MainActivity : Activity() {
                     }
                     status.setText(if (it is ImportFormat.Unsupported) R.string.unsupported_file else R.string.error); render(); scroll.scrollTo(0, 0)
                 }
-                if (restore) maybeIntroduction()
+                val uri = pendingFile
+                pendingFile = null
+                if (uri != null) confirmReplacement { importFile(uri) }
+                else if (restore) maybeIntroduction()
             }
         }
     }
@@ -650,7 +691,7 @@ class MainActivity : Activity() {
         handler.postDelayed(drawTimeout, 2000L)
     }
     private fun checkpoint(force: Boolean) {
-        if (demoPlayer != null) return
+        if (deletingCurrent || demoPlayer != null) return
         val p = sessionPlayer ?: return
         val key = documentKey ?: return
         val t = now()
@@ -719,6 +760,7 @@ class MainActivity : Activity() {
     }
     // A large editor draft can survive recreation in memory without occupying the Binder bundle.
     override fun onRetainNonConfigurationInstance(): Any? {
+        if (deletingCurrent && !hasDraft()) return null
         val text = restoredDraft ?: source.text
         if (text.length <= 32_000) return null
         return Draft(text.toString(), if (restoredDraft != null) restoredMarkdown else markdown.isChecked)
@@ -727,6 +769,7 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("editor_open", (source.parent as View).visibility == View.VISIBLE)
+        if (deletingCurrent && !hasDraft()) return
         val draft = restoredDraft ?: source.text.toString()
         if (draft.length <= 32_000) {
             outState.putString("draft", draft)

@@ -113,4 +113,12 @@
     <string name="library_open">Open</string>
     <string name="library_error">Could not update the library.</string>
     <string name="bookmark_saving">Saving bookmarks…</string>
+    <string name="library_query">Search by title</string>
+    <string name="library_no_matches">No matching titles</string>
+    <string name="library_rename">Rename</string>
+    <string name="library_title">Title</string>
+    <string name="library_invalid_title">Enter a title</string>
+    <string name="library_options">Options for %1$s</string>
+    <string name="library_confirm_current">Remove the open copy, its position and bookmarks? Any unsaved edits will stay in the editor. The original file is unaffected.</string>
+    <string name="library_save">Save</string>
 </resources>

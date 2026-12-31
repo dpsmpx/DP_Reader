@@ -50,4 +50,8 @@
     <item type="id" name="full_next" />
     <item type="id" name="reader_library" />
     <item type="id" name="reader_bookmarks" />
+    <item type="id" name="library_query" />
+    <item type="id" name="library_title" />
+    <item type="id" name="library_options" />
+    <item type="id" name="library_no_matches" />
 </resources>

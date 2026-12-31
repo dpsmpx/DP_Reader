@@ -24,6 +24,11 @@ class SessionStore internal constructor(root: File) {
         private val lock = Any()
         private val validKey = Regex("[0-9a-f]{64}")
         private const val POINTER = 2
+        private const val EMPTY = 3
+
+        fun title(value: String): String = value.replace(Regex("[\\p{Cc}\\p{Cf}]"), " ").trim()
+            .take(100).dropLastWhile { it.isHighSurrogate() }
+
         fun key(bytes: ByteArray, markdown: Boolean): String {
             val md = MessageDigest.getInstance("SHA-256")
             md.update(if (markdown) 1.toByte() else 0.toByte())
@@ -60,9 +65,8 @@ class SessionStore internal constructor(root: File) {
         val key = key(bytes, markdown)
         synchronized(lock) {
             val item = document(key)
-            val title = name.ifBlank { text.take(512).trimStart().removePrefix("#") }
-                .take(100).substringBefore('\n').replace(Regex("[\\p{Cc}\\p{Cf}]"), " ").trim()
-                .ifBlank { key.take(8) }
+            val title = title(name.ifBlank { text.take(512).trimStart().removePrefix("#") }
+                .substringBefore('\n')).ifBlank { key.take(8) }
             // Re-importing the same bytes keeps the original title and cursor.
             val previous = try { header(item.baseFile) } catch (_: IOException) { null }
             item.replace {
@@ -110,19 +114,51 @@ class SessionStore internal constructor(root: File) {
         select(id)
     }
 
-    fun removeInactive(id: String) = synchronized(lock) {
+    /** Copy the original bytes through the atomic replacement without decoding a second book. */
+    fun rename(id: String, value: String) = synchronized(lock) {
+        val name = title(value)
+        require(name.isNotEmpty())
         val item = document(id)
-        DataInputStream(current.openRead()).use {
-            check(it.readUnsignedByte() == POINTER && it.readUTF() != id)
+        val modified = item.baseFile.lastModified()
+        DataInputStream(item.openRead()).use { input ->
+            val mode = input.readUnsignedByte()
+            require(mode in 0..1)
+            val words = input.readInt()
+            input.readUTF()
+            item.replace { out ->
+                out.writeByte(mode)
+                out.writeInt(words)
+                out.writeUTF(name)
+                input.copyTo(out)
+            }
         }
+        item.baseFile.setLastModified(modified)
+        check(header(item.baseFile).title == name)
+    }
+
+    fun removeInactive(id: String) = remove(id, false)
+
+    fun remove(id: String, currentConfirmed: Boolean) = synchronized(lock) {
+        val item = document(id)
+        val active = if (!current.baseFile.exists() && !File(current.baseFile.path + ".bak").exists()) false
+        else DataInputStream(current.openRead()).use {
+            it.readUnsignedByte() == POINTER && it.readUTF() == id
+        }
+        check(!active || currentConfirmed)
+        // Clear the pointer first: interruption must not leave a dangling session.
+        if (active) current.replace { it.writeByte(EMPTY) }
         item.delete()
-        check(!item.baseFile.exists())
+        if (item.baseFile.exists()) {
+            if (active) select(id)
+            throw IOException("Could not remove document")
+        }
     }
 
     fun read(): Document? = synchronized(lock) {
         if (!current.baseFile.exists() && !File(current.baseFile.path + ".bak").exists()) return@synchronized null
         DataInputStream(current.openRead()).use {
             when (val mode = it.read()) {
+                EMPTY -> null
                 POINTER -> open(it.readUTF())
                 0, 1 -> {
                     // dev.5 stored the actual text here. Migrate after successful indexing.

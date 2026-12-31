@@ -23,7 +23,7 @@ internal class ReadingPlaces(context: Context) {
         check(prefs.edit().putStringSet("marks_$key", marks).commit())
     }
 
-    fun clear(key: String) {
-        prefs.edit().remove("word_$key").remove("offset_$key").remove("marks_$key").apply()
+    fun clear(key: String): Boolean {
+        return prefs.edit().remove("word_$key").remove("offset_$key").remove("marks_$key").commit()
     }
 }

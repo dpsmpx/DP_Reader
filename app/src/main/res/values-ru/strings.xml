@@ -113,4 +113,12 @@
     <string name="library_open">Открыть</string>
     <string name="library_error">Не удалось обновить библиотеку.</string>
     <string name="bookmark_saving">Сохранение закладок…</string>
+    <string name="library_query">Поиск по названию</string>
+    <string name="library_no_matches">Совпадений нет</string>
+    <string name="library_rename">Переименовать</string>
+    <string name="library_title">Название</string>
+    <string name="library_invalid_title">Введите название</string>
+    <string name="library_options">Действия с текстом «%1$s»</string>
+    <string name="library_confirm_current">Удалить открытую копию, её позицию и закладки? Несохранённые правки останутся в редакторе. Исходный файл не изменится.</string>
+    <string name="library_save">Сохранить</string>
 </resources>
