@@ -17,7 +17,8 @@ import com.dpsmpx.dpreader.text.WordIndex
 
 internal data class Appearance(
     val themeIndex: Int, val font: Int, val size: Int, val spacing: Int,
-    val highlight: Boolean, val color: String, val x: Int, val y: Int, val swipe: Int
+    val highlight: Boolean, val color: String, val x: Int, val y: Int, val swipe: Int,
+    val pinned: Boolean
 ) {
     val style get() = when (themeIndex) {
         1 -> R.style.ReaderLight
@@ -33,14 +34,15 @@ internal data class Appearance(
             p.getInt("font_size", 34).coerceIn(18, 60), p.getInt("spacing", 0).coerceIn(0, 20),
             p.getBoolean("highlight", true), p.getString("focus_color", null)?.takeIf(hex::matches).orEmpty(),
             p.getInt("focus_x", 50).coerceIn(0, 100), p.getInt("focus_y", 50).coerceIn(0, 100),
-            p.getInt("swipe", 0).coerceIn(0, 4)
+            p.getInt("swipe", 0).coerceIn(0, 4), p.getBoolean("pin_guide", false)
         )
     }
 
     fun save(p: SharedPreferences) {
         p.edit().putInt("theme", themeIndex).putInt("font", font).putInt("font_size", size)
             .putInt("spacing", spacing).putBoolean("highlight", highlight).putString("focus_color", color)
-            .putInt("focus_x", x).putInt("focus_y", y).putInt("swipe", swipe).apply()
+            .putInt("focus_x", x).putInt("focus_y", y).putInt("swipe", swipe)
+            .putBoolean("pin_guide", pinned).apply()
     }
 
     fun applyTo(view: ReaderWordView) {
@@ -53,6 +55,7 @@ internal data class Appearance(
         }
         view.letterSpacing = spacing / 100f
         view.highlight = highlight
+        view.pinned = pinned
         view.focusColor = if (hex.matches(color)) Color.parseColor("#" + color.removePrefix("#")) else null
         view.position(x, y)
     }
@@ -64,7 +67,7 @@ internal data class Appearance(
             setPadding(pad, 0, pad, pad)
         }
         val example = Playback(WordIndex.build(getString(R.string.preview_word)),
-            presentation = Presentation(ReadingMode.ORP)).frame
+            presentation = Presentation(ReadingMode.ADAPTIVE)).frame
         val preview = ReaderWordView(activity).apply { id = R.id.look_preview }
         var update: () -> Unit = {}
         fun spinner(key: Int, label: Int, options: Int, selected: Int): Spinner {
@@ -109,6 +112,12 @@ internal data class Appearance(
             isChecked = highlight
             panel.addView(this)
         }
+        val pin = CheckBox(activity).apply {
+            id = R.id.look_pin
+            setText(R.string.look_pin)
+            isChecked = pinned
+            panel.addView(this)
+        }
         val field = EditText(activity).apply {
             id = R.id.look_color
             hint = getString(R.string.look_color)
@@ -126,7 +135,7 @@ internal data class Appearance(
         val action = spinner(R.id.look_swipe, R.string.look_swipe, R.array.swipe_options, swipe)
         fun selected() = Appearance(themeChoice.selectedItemPosition, face.selectedItemPosition,
             scale.progress + 18, gap.progress, mark.isChecked, field.text.toString().trim(),
-            horizontal.progress, vertical.progress, action.selectedItemPosition)
+            horizontal.progress, vertical.progress, action.selectedItemPosition, pin.isChecked)
         update = {
             val look = selected()
             val themed = android.view.ContextThemeWrapper(activity, look.style)
@@ -136,9 +145,11 @@ internal data class Appearance(
             look.applyTo(preview)
             if (preview.focusColor == null) preview.focusColor = colors.getColor(R.styleable.ReaderPreview_android_colorAccent, Color.CYAN)
             colors.recycle()
+            pin.isEnabled = mark.isChecked
             field.isEnabled = mark.isChecked
             preview.display(example)
         }
+        pin.setOnCheckedChangeListener { _, _ -> update() }
         mark.setOnCheckedChangeListener { _, _ -> update() }
         field.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) = update()

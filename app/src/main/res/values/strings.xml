@@ -61,13 +61,14 @@
     <string name="mode_character">Character</string>
     <string name="mode_orp">Reading guide</string>
     <string name="character_description">One grapheme at a time. Speed counts whole words. A minimum of 34 ms per grapheme can lower the average.</string>
-    <string name="orp_description">An arrow appears below the guide letter. The whole word stays centered.</string>
+    <string name="orp_description">Read at a steady pace. Use Aa to show the arrow and pin it with its letter.</string>
     <string name="reader_full">Full screen</string>
     <string name="full_exit">Exit</string>
     <string name="look_theme">Theme</string>
     <string name="look_font">Reading font</string>
     <string name="look_spacing">Letter spacing · %1$d%%</string>
-    <string name="look_focus">Show the arrow under the guide letter</string>
+    <string name="look_focus">Show the arrow in all modes</string>
+    <string name="look_pin">Pin the arrow and its letter</string>
     <string name="look_color">Arrow color #RRGGBB · blank for theme</string>
     <string name="look_error">Enter six hex digits, e.g. #008080</string>
     <string name="look_x">Horizontal position · %1$d%%</string>

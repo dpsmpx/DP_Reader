@@ -108,19 +108,90 @@ class ReaderSettingsTest {
         }
     }
 
+    @Test fun adaptivePinStaysUnderLetterOnBothScreens() {
+        val prefs = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
+        val store = SessionStore(context)
+        val previous = prefs.all
+        val saved = store.read()
+        val key = store.write("пакетов я пакетов", false)
+        prefs.edit().putBoolean("introduced", true).putString("cursor_key", key)
+            .putInt("cursor_index", 0).putString("reading_mode", "ADAPTIVE")
+            .putBoolean("highlight", true).putBoolean("pin_guide", false)
+            .putInt("font", 3).putInt("font_size", 34).putString("focus_color", "#FF00FF")
+            .putInt("focus_x", 55).putInt("focus_y", 45).commit()
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                fun checkArrow(full: Boolean, letter: String): Int {
+                    val deadline = SystemClock.elapsedRealtime() + 5000
+                    var ready = false
+                    while (!ready && SystemClock.elapsedRealtime() < deadline) {
+                        scenario.onActivity {
+                            val view = if (full) it.fullscreen!!.word else it.findViewById<ReaderWordView>(R.id.reader_word)
+                            ready = view.isLaidOut && !view.isLayoutRequested && view.layout != null
+                        }
+                        if (!ready) SystemClock.sleep(30)
+                    }
+                    assertTrue(ready)
+                    var arrowY = -1
+                    scenario.onActivity {
+                        val view = if (full) it.fullscreen!!.word else it.findViewById<ReaderWordView>(R.id.reader_word)
+                        val range = view.marker!!
+                        assertTrue(view.pinned)
+                        assertEquals(letter, view.text.substring(range.start, range.endExclusive))
+                        val image = android.graphics.Bitmap.createBitmap(view.width, view.height,
+                            android.graphics.Bitmap.Config.ARGB_8888)
+                        view.draw(android.graphics.Canvas(image))
+                        val column = view.paddingLeft + (view.layout.width * 0.55f).toInt()
+                        arrowY = (0 until image.height).firstOrNull { y ->
+                            image.getPixel(column, y) == android.graphics.Color.MAGENTA
+                        } ?: -1
+                        image.recycle()
+                        assertTrue("No guide at pinned X for $letter (full=$full)", arrowY >= 0)
+                    }
+                    return arrowY
+                }
+                waitForWord(scenario, "пакетов")
+                scenario.onActivity {
+                    val view = it.findViewById<ReaderWordView>(R.id.reader_word)
+                    assertNotNull(view.marker)
+                    assertFalse(view.pinned)
+                    it.findViewById<Button>(R.id.reader_appearance).performClick()
+                }
+                scenario.onActivity {
+                    val settings = it.settingsDialog!!
+                    settings.findViewById<CheckBox>(R.id.look_pin).performClick()
+                    assertTrue(settings.findViewById<ReaderWordView>(R.id.look_preview).pinned)
+                    settings.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                }
+                scenario.recreate()
+                waitForWord(scenario, "пакетов")
+                val normalY = checkArrow(false, "к")
+                scenario.onActivity { it.findViewById<Button>(R.id.reader_next).performClick() }
+                assertEquals(normalY, checkArrow(false, "я"))
+                scenario.onActivity { it.findViewById<Button>(R.id.reader_full).performClick() }
+                val fullY = checkArrow(true, "я")
+                scenario.onActivity { it.fullscreen!!.findViewById<Button>(R.id.full_next).performClick() }
+                assertEquals(fullY, checkArrow(true, "к"))
+            }
+        } finally {
+            restore(saved, previous)
+        }
+    }
+
     @Test fun readerLayoutAndEditor() {
         val prefs = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
         val store = SessionStore(context)
         val previous = prefs.all
         val saved = store.read()
-        val key = store.write("Read at your own pace and enjoy every single page.", false)
+        val key = store.write("Перед отправкой мы проверили содержимое всех этих пакетов ещё раз.", false)
         val theme = if (android.os.Build.VERSION.SDK_INT >= 30) 2 else 1
         prefs.edit().putBoolean("introduced", true).putString("cursor_key", key)
-            .putInt("cursor_index", 7).putString("reading_mode", "ORP").putInt("theme", theme)
-            .putBoolean("highlight", true).putInt("wpm", 150).commit()
+            .putInt("cursor_index", 7).putString("reading_mode", "ADAPTIVE").putInt("theme", theme)
+            .putBoolean("highlight", true).putBoolean("pin_guide", true).putInt("font", 3)
+            .putInt("wpm", 200).commit()
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                waitForWord(scenario, "every")
+                waitForWord(scenario, "пакетов")
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync()
                 scenario.onActivity {
                     val decor = it.window.decorView
@@ -289,6 +360,8 @@ class ReaderSettingsTest {
                     val dialog = it.settingsDialog!!
                     dialog.findViewById<CheckBox>(R.id.look_focus).performClick()
                     assertFalse(dialog.findViewById<EditText>(R.id.look_color).isEnabled)
+                    assertFalse(dialog.findViewById<CheckBox>(R.id.look_pin).isEnabled)
+                    assertNull(dialog.findViewById<ReaderWordView>(R.id.look_preview).marker)
                     dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
                 }
                 assertTrue(prefs.getBoolean("highlight", false))
@@ -516,7 +589,7 @@ class ReaderSettingsTest {
         val edit = context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE).edit()
         val keys = listOf("introduced", "cursor_key", "cursor_index", "wpm", "step", "font_size",
             "reading_mode", "pause_strength", "group_size", "context_preview", "character_offset", "full_gestures",
-            "theme", "font", "spacing", "highlight", "focus_color", "focus_x", "focus_y", "swipe")
+            "theme", "font", "spacing", "highlight", "pin_guide", "focus_color", "focus_x", "focus_y", "swipe")
         for (name in keys) {
             when (val value = previous[name]) {
                 is Int -> edit.putInt(name, value)

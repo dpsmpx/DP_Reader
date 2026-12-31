@@ -61,13 +61,14 @@
     <string name="mode_character">Посимвольный</string>
     <string name="mode_orp">Стрелка</string>
     <string name="character_description">По одной графеме за раз. Скорость считается по целым словам. Минимум 34 мс на графему может снизить средний темп.</string>
-    <string name="orp_description">Стрелка указывает на опорную букву. Слово выравнивается целиком.</string>
+    <string name="orp_description">Равномерный темп. В меню «Aa» можно включить стрелку и закрепить её вместе с буквой.</string>
     <string name="reader_full">На весь экран</string>
     <string name="full_exit">Выйти</string>
     <string name="look_theme">Тема</string>
     <string name="look_font">Шрифт чтения</string>
     <string name="look_spacing">Межбуквенный интервал · %1$d%%</string>
-    <string name="look_focus">Показывать стрелку под опорной буквой</string>
+    <string name="look_focus">Показывать стрелку во всех режимах</string>
+    <string name="look_pin">Закрепить стрелку и опорную букву</string>
     <string name="look_color">Цвет стрелки #RRGGBB · пусто для цвета темы</string>
     <string name="look_error">Введите шесть цифр HEX, например #008080</string>
     <string name="look_x">По горизонтали · %1$d%%</string>

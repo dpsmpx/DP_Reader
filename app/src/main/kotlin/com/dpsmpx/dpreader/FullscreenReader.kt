@@ -130,6 +130,7 @@ internal class FullscreenReader(
         progress.setPadding(0, ui.dp(12), 0, ui.dp(16))
         panel.addView(progress)
         play.id = R.id.full_play
+        next.id = R.id.full_next
         panel.addView(controls)
         setContentView(panel)
         window!!.setLayout(-1, -1)

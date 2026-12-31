@@ -15,11 +15,16 @@ import com.dpsmpx.dpreader.model.SourceRange
 
 internal class ReaderWordView(context: Context) : TextView(context) {
     var highlight = true
+    var pinned = false
     var focusColor: Int? = null
     private var targetX = 50
     private var targetY = 50
 
     fun position(x: Int, y: Int) {
+        if (pinned && x != targetX) {
+            fitWidth = -1
+            requestLayout()
+        }
         targetX = x.coerceIn(0, 100)
         targetY = y.coerceIn(0, 100)
         invalidate()
@@ -36,6 +41,7 @@ internal class ReaderWordView(context: Context) : TextView(context) {
     }.data
 
     private val probe = TextPaint()
+    private val metrics = Paint.FontMetricsInt()
     private var fitWidth = -1
     var preferredSizeSp = 34
         set(value) {
@@ -67,8 +73,20 @@ internal class ReaderWordView(context: Context) : TextView(context) {
                 probe.set(paint)
                 probe.textSize = preferred
                 val desired = Layout.getDesiredWidth(value, probe)
-                if (desired <= available) preferred
-                else (preferred * (available - 1) * 0.97f / desired).coerceIn(floor, preferred)
+                val range = marker
+                var scale = available / desired
+                // Leave room on both sides of the pinned letter before applying the 16 sp floor.
+                if (pinned && range != null && desired > 0 && range.endExclusive <= value.length) {
+                    val rtl = android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(value, 0, value.length)
+                    val a = probe.getRunAdvance(value, 0, value.length, 0, value.length, rtl, range.start)
+                    val b = probe.getRunAdvance(value, 0, value.length, 0, value.length, rtl, range.endExclusive)
+                    val advance = (a + b) / 2f
+                    val left = if (rtl) desired - advance else advance
+                    val target = available * targetX / 100f
+                    if (left > 0) scale = minOf(scale, target / left)
+                    if (desired > left) scale = minOf(scale, (available - target) / (desired - left))
+                }
+                if (scale >= 1f) preferred else (preferred * scale * 0.97f).coerceIn(floor, preferred)
             }
         }
         if (textSize != size) setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
@@ -94,17 +112,17 @@ internal class ReaderWordView(context: Context) : TextView(context) {
         invalidate()
     }
 
-    private fun drawMarker(canvas: Canvas, line: Layout, range: SourceRange) {
-        if (range.endExclusive > line.text.length) return
-        val row = line.getLineForOffset(range.start)
+    private fun markerCenter(line: Layout, range: SourceRange, row: Int): Float {
         val start = line.getPrimaryHorizontal(range.start)
         val end = when {
             line.getLineForOffset(range.endExclusive) == row -> line.getPrimaryHorizontal(range.endExclusive)
             line.isRtlCharAt(range.start) -> line.getLineLeft(row)
             else -> line.getLineRight(row)
         }
-        val cx = compoundPaddingLeft + (start + end) / 2f
-        val top = totalPaddingTop + line.getLineBaseline(row) + paint.descent() + unit
+        return (start + end) / 2f
+    }
+
+    private fun drawMarker(canvas: Canvas, cx: Float, top: Float) {
         markerPaint.color = focusColor ?: accent
         arrow.rewind()
         arrow.moveTo(cx, top)
@@ -124,12 +142,27 @@ internal class ReaderWordView(context: Context) : TextView(context) {
         }
         // Keep the entire layout inside the padded field, even at the slider extremes.
         val available = (height - paddingTop - paddingBottom - line.height).coerceAtLeast(0)
-        val dy = available * (targetY - 50) / 100f
+        var dy = available * (targetY - 50) / 100f
+        val range = marker?.takeIf { it.endExclusive <= line.text.length }
+        val row = range?.let { line.getLineForOffset(it.start) } ?: 0
+        val anchor = range?.let { markerCenter(line, it, row) }
+        val top = totalPaddingTop + line.getLineBaseline(row) + paint.descent() + unit
+        val fixed = pinned && anchor != null && line.lineCount == 1
+        if (fixed) {
+            // Use the preferred font as the vertical reference, even if this word shrank.
+            probe.set(paint)
+            probe.textSize = pixels(preferredSizeSp)
+            probe.getFontMetricsInt(metrics)
+            val free = (height - paddingTop - paddingBottom - (metrics.bottom - metrics.top)).coerceAtLeast(0)
+            val target = paddingTop + free * targetY / 100f - metrics.top + probe.descent() + unit
+            val minShift = (paddingTop - totalPaddingTop).toFloat()
+            dy = (target - top).coerceIn(minShift, minShift + available)
+        }
         var dx = 0f
         if (line.lineCount == 1) {
             val left = line.getLineLeft(0)
             val right = line.getLineRight(0)
-            val center = (left + right) / 2f
+            val center = if (fixed) anchor else (left + right) / 2f
             if (-left <= line.width - right) {
                 dx = (line.width * targetX / 100f - center).coerceIn(-left, line.width - right)
             }
@@ -137,7 +170,7 @@ internal class ReaderWordView(context: Context) : TextView(context) {
         val saved = canvas.save()
         canvas.translate(dx, dy)
         super.onDraw(canvas)
-        marker?.let { drawMarker(canvas, line, it) }
+        if (anchor != null) drawMarker(canvas, compoundPaddingLeft + anchor, top)
         canvas.restoreToCount(saved)
         val done = afterDraw
         afterDraw = null

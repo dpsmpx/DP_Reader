@@ -66,4 +66,20 @@ class CharacterTest {
         assertEquals(400_000_000L, f.durationNanos)
         assertEquals(SourceRange(0, 2), player("е́", focus).frame!!.focus)
     }
+
+    @Test fun guideIsIndependentOfTimingAndUsesDisplayedOffsets() {
+        for (mode in listOf(ReadingMode.CLASSIC, ReadingMode.ADAPTIVE, ReadingMode.ORP)) {
+            val f = player("пакетов", Presentation(mode)).frame!!
+            assertEquals(SourceRange(2, 3), f.focus)
+            assertEquals(SourceRange(1, 3), player("па́ра", Presentation(mode)).frame!!.focus)
+        }
+        val group = Playback(WordIndex.build("я тут"), presentation = Presentation(ReadingMode.CHUNK))
+        assertEquals("я тут", group.frame!!.displayText)
+        assertEquals(SourceRange(2, 3), group.frame!!.focus)
+        val p = player("бе́")
+        p.play(0)
+        p.tick(200_000_000)
+        assertEquals("е́", p.frame!!.displayText)
+        assertEquals(SourceRange(0, 2), p.frame!!.focus)
+    }
 }

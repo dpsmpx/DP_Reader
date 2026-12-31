@@ -46,4 +46,6 @@
     <item type="id" name="full_move" />
     <item type="id" name="reader_editor_toggle" />
     <item type="id" name="reader_jump" />
+    <item type="id" name="look_pin" />
+    <item type="id" name="full_next" />
 </resources>

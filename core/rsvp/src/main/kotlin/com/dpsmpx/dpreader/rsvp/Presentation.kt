@@ -4,6 +4,7 @@ package com.dpsmpx.dpreader.rsvp
 import com.dpsmpx.dpreader.model.ReadingCursor
 import com.dpsmpx.dpreader.model.ReadingFrame
 import com.dpsmpx.dpreader.model.ReadingSpeed
+import com.dpsmpx.dpreader.model.SourceRange
 import com.dpsmpx.dpreader.model.Word
 import com.dpsmpx.dpreader.text.Graphemes
 
@@ -19,25 +20,37 @@ data class Presentation(
         require(groupSize in 2..5)
     }
 
+    // Use display-relative UTF-16 offsets in every mode. Only inspect the first 16 clusters.
+    private fun guide(text: String): SourceRange? {
+        var count = 0
+        var end = 0
+        while (end < text.length && count < 16) {
+            end = Graphemes.end(text, end)
+            count++
+        }
+        if (count == 0) return null
+        var start = 0
+        repeat((count - 1) / 3) { start = Graphemes.end(text, start) }
+        // A group may have a separator at the nominal guide position.
+        while (start < end && text[start].isWhitespace()) start = Graphemes.end(text, start)
+        return if (start == end) null else SourceRange(start, Graphemes.end(text, start))
+    }
+
     internal fun frame(words: List<Word>, index: Int, wpm: Int): ReadingFrame? {
         val first = words.getOrNull(index) ?: return null
         val base = ReadingSpeed.durationNanos(wpm)
         val cursor = ReadingCursor(index)
         return when (mode) {
-            ReadingMode.CLASSIC -> ReadingFrame(first, cursor, base)
+            ReadingMode.CLASSIC, ReadingMode.ORP -> ReadingFrame(first, cursor, base, focus = guide(first.text))
             ReadingMode.CHARACTER -> {
                 // Further subdivisions would fall below the minimum interval even at 30 WPM.
                 val divisor = Graphemes.ranges(first.text).take(60).count()
                 character(first, cursor, base, 0, divisor)
             }
-            ReadingMode.ORP -> {
-                val clusters = Graphemes.ranges(first.text).take(16).toList()
-                val anchor = clusters[(clusters.size - 1) / 3]
-                ReadingFrame(first, cursor, base, focus = anchor)
-            }
             ReadingMode.ADAPTIVE -> {
                 val extra = extraPercent(first)
-                ReadingFrame(first, cursor, base + base * extra * strength / 10_000)
+                ReadingFrame(first, cursor, base + base * extra * strength / 10_000,
+                    focus = guide(first.text))
             }
             ReadingMode.CHUNK -> {
                 var count = 1
@@ -51,15 +64,17 @@ data class Presentation(
                     last = next
                     count++
                 }
-                ReadingFrame(first, cursor, base * count, count, text)
+                ReadingFrame(first, cursor, base * count, count, text, focus = guide(text))
             }
         }
     }
 
-    internal fun character(word: Word, cursor: ReadingCursor, base: Long, offset: Int, divisor: Int) =
-        ReadingFrame(word, cursor, maxOf(34_000_000L, base / divisor),
-            displayText = word.text.substring(offset, Graphemes.end(word.text, offset)),
+    internal fun character(word: Word, cursor: ReadingCursor, base: Long, offset: Int, divisor: Int): ReadingFrame {
+        val cluster = word.text.substring(offset, Graphemes.end(word.text, offset))
+        return ReadingFrame(word, cursor, maxOf(34_000_000L, base / divisor),
+            displayText = cluster, focus = SourceRange(0, cluster.length),
             characterOffset = offset, characterDivisor = divisor)
+    }
 
     // Only the strongest punctuation pause applies. Trust the scanner on abbreviations.
     private fun extraPercent(word: Word): Int {
