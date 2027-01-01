@@ -58,6 +58,9 @@ class MainActivity : Activity() {
     internal var settingsDialog: AlertDialog? = null
         private set
     private data class Draft(val text: String, val markdown: Boolean)
+    private data class Retained(val draft: Draft?, val share: SharedInput?)
+    private var sharePrompt: AlertDialog? = null
+    private var pendingShare: SharedInput? = null
     private var restoredDraft: String? = null
     private var restoredMarkdown = false
     private lateinit var loadButton: Button
@@ -104,7 +107,13 @@ class MainActivity : Activity() {
         modes = ModeSettings.read(prefs)
         wpm = ReadingSpeed.clamp(prefs.getInt("wpm", ReadingSpeed.DEFAULT))
         step = prefs.getInt("step", ReadingSpeed.DEFAULT_STEP).coerceIn(1, 200)
-        val retained = lastNonConfigurationInstance as? Draft
+        val state = lastNonConfigurationInstance as? Retained
+        val retained = state?.draft
+        pendingShare = state?.share
+        if (savedInstanceState == null && intent.action == Intent.ACTION_SEND &&
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            pendingShare = SharedInput.parse(intent)
+        }
         restoredDraft = retained?.text ?: savedInstanceState?.getString("draft")
         restoredMarkdown = retained?.markdown ?: savedInstanceState?.getBoolean("draft_md") ?: false
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12)) }
@@ -333,7 +342,7 @@ class MainActivity : Activity() {
 
     }
     private fun maybeIntroduction() {
-        if (resumed && !loading && !getPreferences(MODE_PRIVATE).getBoolean("introduced", false)) introduction()
+        if (resumed && !loading && pendingShare == null && settingsDialog == null && !getPreferences(MODE_PRIVATE).getBoolean("introduced", false)) introduction()
     }
     private fun introduction() {
         if (loading || introDialog != null || demoPlayer != null) return
@@ -423,6 +432,50 @@ class MainActivity : Activity() {
         confirmReplacement(::open)
     }
 
+    public override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action != Intent.ACTION_SEND) return
+        pause()
+        pendingShare = SharedInput.parse(intent)
+        sharePrompt?.dismiss()
+        introDialog?.dismiss()
+        fullscreen?.dismiss()
+        if (demoPlayer != null) leaveDemo()
+        offerShare()
+    }
+
+    private fun offerShare() {
+        val share = pendingShare ?: return
+        if (loading || !resumed || settingsDialog != null || isDestroyed) return
+        if (share == SharedInput.Invalid) {
+            pendingShare = null
+            status.setText(R.string.share_error)
+            scroll.scrollTo(0, 0)
+            return
+        }
+        val title = if (share is SharedInput.File) R.string.share_file else R.string.share_text
+        val message = buildList {
+            if (share is SharedInput.Text) add(SessionStore.title(share.body.take(160)))
+            if (hasDraft()) add(getString(R.string.discard_draft))
+        }.joinToString("\n\n")
+        fun consume(): Boolean {
+            if (pendingShare !== share) return false
+            pendingShare = null
+            return true
+        }
+        showSettings(AlertDialog.Builder(this).setTitle(title)
+            .apply { if (message.isNotBlank()) setMessage(message) }
+            .setOnCancelListener { consume() }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> consume() }
+            .setPositiveButton(R.string.library_open) { _, _ ->
+                if (consume()) when (share) {
+                    is SharedInput.File -> importFile(share.uri, share.mime)
+                    is SharedInput.Text -> loadAsync { Input(share.body, share.markdown, true) }
+                    SharedInput.Invalid -> Unit
+                }
+            }.create().also { sharePrompt = it })
+    }
+
     private fun openFile() {
         pause()
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -441,14 +494,15 @@ class MainActivity : Activity() {
         if (loading) pendingFile = uri else confirmReplacement { importFile(uri) }
     }
 
-    private fun importFile(uri: android.net.Uri) {
+    private fun importFile(uri: android.net.Uri, sharedMime: String? = null) {
         loadAsync {
             require(uri.scheme == "content") { "Unsupported URI scheme" }
             val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                 if (it.moveToFirst()) it.getString(0) else null
             }.orEmpty()
-            val isMd = ImportFormat.isMarkdown(name, contentResolver.getType(uri))
+            val isMd = ImportFormat.isMarkdown(name, contentResolver.getType(uri) ?: sharedMime)
             val text = contentResolver.openInputStream(uri)?.use { TextInput.readUtf8(it) } ?: error("No stream")
+            if ('\u0000' in text) throw ImportFormat.Unsupported()
             Input(text, isMd, true, name)
         }
     }
@@ -529,11 +583,18 @@ class MainActivity : Activity() {
                         restoredDraft?.let { source.setText(it); markdown.isChecked = restoredMarkdown }
                         restoredDraft = null
                     }
-                    status.setText(if (it is ImportFormat.Unsupported) R.string.unsupported_file else R.string.error); render(); scroll.scrollTo(0, 0)
+                    status.setText(when (it) {
+                        is ImportFormat.Unsupported -> R.string.unsupported_file
+                        is SecurityException -> R.string.share_error
+                        else -> R.string.error
+                    })
+                    render()
+                    scroll.scrollTo(0, 0)
                 }
                 val uri = pendingFile
                 pendingFile = null
                 if (uri != null) confirmReplacement { importFile(uri) }
+                else if (pendingShare != null) offerShare()
                 else if (restore) maybeIntroduction()
             }
         }
@@ -599,7 +660,13 @@ class MainActivity : Activity() {
     private fun showSettings(dialog: AlertDialog) {
         settingsDialog?.dismiss()
         settingsDialog = dialog
-        dialog.setOnDismissListener { if (settingsDialog === dialog) settingsDialog = null }
+        dialog.setOnDismissListener {
+            if (sharePrompt === dialog) sharePrompt = null
+            if (settingsDialog === dialog) {
+                settingsDialog = null
+                offerShare()
+            }
+        }
         dialog.show()
     }
     private fun modeSettings() {
@@ -760,10 +827,11 @@ class MainActivity : Activity() {
     }
     // A large editor draft can survive recreation in memory without occupying the Binder bundle.
     override fun onRetainNonConfigurationInstance(): Any? {
-        if (deletingCurrent && !hasDraft()) return null
         val text = restoredDraft ?: source.text
-        if (text.length <= 32_000) return null
-        return Draft(text.toString(), if (restoredDraft != null) restoredMarkdown else markdown.isChecked)
+        val draft = if (text.length > 32_000 && (!deletingCurrent || hasDraft()))
+            Draft(text.toString(), if (restoredDraft != null) restoredMarkdown else markdown.isChecked)
+        else null
+        return Retained(draft, pendingShare)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -776,7 +844,7 @@ class MainActivity : Activity() {
             outState.putBoolean("draft_md", if (restoredDraft != null) restoredMarkdown else markdown.isChecked)
         }
     }
-    override fun onResume() { super.onResume(); resumed = true; maybeIntroduction() }
+    override fun onResume() { super.onResume(); resumed = true; offerShare(); maybeIntroduction() }
     override fun onPause() { resumed = false; pause(); super.onPause() }
     override fun onDestroy() {
         fullscreen?.dismiss()

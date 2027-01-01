@@ -4,6 +4,7 @@ package com.dpsmpx.dpreader
 internal object ImportFormat {
     class Unsupported : IllegalArgumentException("Only TXT/Markdown are supported")
     private val markdown = setOf("text/markdown", "text/x-markdown")
+    fun isText(mime: String) = mime == "text/plain" || mime in markdown
     fun isMarkdown(name: String, rawMime: String?): Boolean {
         val mime = rawMime?.substringBefore(';')?.trim()?.lowercase(java.util.Locale.ROOT)
         val plain = name.endsWith(".txt", true)

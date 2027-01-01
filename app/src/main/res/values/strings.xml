@@ -121,4 +121,7 @@
     <string name="library_options">Options for %1$s</string>
     <string name="library_confirm_current">Remove the open copy, its position and bookmarks? Any unsaved edits will stay in the editor. The original file is unaffected.</string>
     <string name="library_save">Save</string>
+    <string name="share_text">Save this text to the library and open it?</string>
+    <string name="share_file">Save a copy of this file to the library and open it?</string>
+    <string name="share_error">Share one text selection or a readable TXT or Markdown file.</string>
 </resources>

@@ -121,4 +121,7 @@
     <string name="library_options">Действия с текстом «%1$s»</string>
     <string name="library_confirm_current">Удалить открытую копию, её позицию и закладки? Несохранённые правки останутся в редакторе. Исходный файл не изменится.</string>
     <string name="library_save">Сохранить</string>
+    <string name="share_text">Сохранить текст в библиотеке и открыть?</string>
+    <string name="share_file">Сохранить копию файла в библиотеке и открыть?</string>
+    <string name="share_error">Передайте один текст или файл TXT или Markdown с доступом на чтение.</string>
 </resources>

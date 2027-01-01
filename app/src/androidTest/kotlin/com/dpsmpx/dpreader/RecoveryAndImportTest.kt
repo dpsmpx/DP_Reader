@@ -135,3 +135,74 @@ class ProcessRecoveryTest {
         Log.i("DPReaderQA", "recovery-verify-ok pid=" + Process.myPid())
     }
 }
+
+@RunWith(AndroidJUnit4::class)
+class ShareDeviceTest {
+    private fun send(mime: String = "text/plain") = Intent(Intent.ACTION_SEND)
+        .setClass(context, MainActivity::class.java).setType(mime).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    private fun uri(name: String) = Uri.parse("content://com.dpsmpx.dpreader.qa.documents/$name")
+
+    @Test fun acceptsOnlySingleTextOrContentStream() {
+        val invalid = SharedInput.Invalid
+        assertEquals(invalid, SharedInput.parse(send().putExtra(Intent.EXTRA_TEXT, "  ")))
+        assertEquals(invalid, SharedInput.parse(send("text/html").putExtra(Intent.EXTRA_TEXT, "text")))
+        assertEquals(invalid, SharedInput.parse(send().putExtra(Intent.EXTRA_STREAM, Uri.parse("file:///tmp/x.txt"))))
+        assertEquals(invalid, SharedInput.parse(send().putExtra(Intent.EXTRA_STREAM, "malformed")))
+        val clip = android.content.ClipData.newRawUri("test", uri("valid.txt"))
+        assertEquals(SharedInput.File(uri("valid.txt"), "text/plain"),
+            SharedInput.parse(send().apply { clipData = clip }))
+        clip.addItem(android.content.ClipData.Item(uri("valid.md")))
+        assertEquals(invalid, SharedInput.parse(send().apply { clipData = clip }))
+        assertEquals(SharedInput.Text("# Header", true),
+            SharedInput.parse(send("text/markdown").putExtra(Intent.EXTRA_TEXT, "# Header")))
+        assertEquals(SharedInput.Text("https://example.org", false),
+            SharedInput.parse(send().apply { clipData = android.content.ClipData.newPlainText("", "https://example.org") }))
+    }
+
+    @Test fun confirmOnceOnColdLaunchThenProtectDraftOnNewShare() {
+        val store = SessionStore(context)
+        val before = store.read()
+        val p = prefs()
+        val intro = p.getBoolean("introduced", false)
+        p.edit().putBoolean("introduced", true).commit()
+        val old = store.write("Original book", false)
+        try {
+            val first = send().putExtra(Intent.EXTRA_TEXT, "Переданный текст")
+            ActivityScenario.launch<MainActivity>(first).use { scenario ->
+                fun choose(button: Int) {
+                    await(scenario) { it.settingsDialog?.isShowing == true }
+                    scenario.onActivity { it.settingsDialog!!.getButton(button).performClick() }
+                    await(scenario) { it.settingsDialog == null && ready(it) }
+                }
+                await(scenario) { it.settingsDialog?.isShowing == true }
+                assertEquals(old, store.read()!!.key)
+                scenario.recreate()
+                choose(android.app.AlertDialog.BUTTON_POSITIVE)
+                assertEquals("Переданный текст", store.read()!!.text)
+                scenario.recreate()
+                await(scenario) { ready(it) && word(it) == "Переданный" }
+                scenario.onActivity {
+                    assertNull(it.settingsDialog)
+                    it.findViewById<EditText>(R.id.reader_source).setText("draft")
+                }
+                fun file(name: String) = send("text/markdown").putExtra(Intent.EXTRA_STREAM, uri(name))
+                    .putExtra(Intent.EXTRA_TEXT, "caption")
+                context.startActivity(file("valid.md"))
+                choose(android.app.AlertDialog.BUTTON_NEGATIVE)
+                scenario.onActivity { assertEquals("draft", it.findViewById<EditText>(R.id.reader_source).text.toString()) }
+                context.startActivity(file("missing.txt"))
+                choose(android.app.AlertDialog.BUTTON_POSITIVE)
+                assertEquals("Переданный текст", store.read()!!.text)
+                scenario.onActivity { assertEquals("draft", it.findViewById<EditText>(R.id.reader_source).text.toString()) }
+                context.startActivity(file("valid.md"))
+                choose(android.app.AlertDialog.BUTTON_POSITIVE)
+                assertTrue(store.read()!!.markdown)
+                assertEquals("# Imported\n**document**.", store.read()!!.text)
+            }
+        } finally {
+            if (before != null) store.write(before.text, before.markdown)
+            else android.util.AtomicFile(java.io.File(context.filesDir, "last-reader-v1")).delete()
+            p.edit().putBoolean("introduced", intro).commit()
+        }
+    }
+}
